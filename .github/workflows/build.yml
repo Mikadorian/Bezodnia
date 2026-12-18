@@ -1,0 +1,43 @@
+name: Збірка APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Зібрати APK
+        run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Перейменувати
+        run: cp app/build/outputs/apk/release/app-release.apk "Bezodnia-v1.0.${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Bezodnia-apk
+          path: Bezodnia-*.apk
+
+      - name: Реліз
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Безодня v1.0.${{ github.run_number }}
+          body: |
+            Збірка №${{ github.run_number }}. Завантаж APK нижче і встанови на телефон.
+          files: Bezodnia-*.apk
+          make_latest: true
