@@ -293,3 +293,33 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 .is-stats em { font-style: normal; font-size: 12px; min-width: 70px; text-align: right; }
 .is-stats em.up { color: #5aff8a; } .is-stats em.dn { color: #ff7a8a; }
 .is-stats .lost b { color: var(--mute); }
+
+/* ---------- v1.2: портрети, досягнення, перемога ---------- */
+.hero-pv .card-img { height: 150px; width: auto; display: block; filter: drop-shadow(0 0 18px rgba(168,107,255,.5)); }
+.card .pv { height: 120px; }
+.card .pv .card-img { height: 112px; width: auto; }
+.card .pv.locked .card-img { filter: brightness(0) drop-shadow(0 0 1px #6a5a8a); }
+.doll canvas { image-rendering: pixelated; }
+.ach { display: flex; gap: 12px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+.ach .trophy { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; background: #0c0812; color: #5a5070; border: 1px solid var(--line); }
+.ach div { flex: 1; }
+.ach b { font-size: 15px; }
+.ach p { margin: 2px 0 4px; font-size: 13px; color: var(--mute); }
+.ach small { font-size: 12px; color: var(--mute); }
+.ach em { font-style: normal; font-size: 13px; color: #bff6ff; white-space: nowrap; }
+.ach .prog { height: 6px; border-radius: 3px; background: #2e2540; overflow: hidden; margin-bottom: 2px; }
+.ach .prog i { display: block; height: 100%; background: linear-gradient(90deg, #6a2ee0, #5ae0ee); }
+.ach.ok { border-color: #8a6a20; background: linear-gradient(90deg, #2a2010, var(--panel) 60%); }
+.ach.ok .trophy { color: #ffd23f; border-color: #ffd23f; box-shadow: 0 0 14px rgba(255,210,63,.45); }
+.ach-toast { position: fixed; z-index: 50; left: 50%; top: calc(128px + var(--sat)); transform: translateX(-50%); display: flex; gap: 12px; align-items: center;
+  background: linear-gradient(180deg, #3a2a10, #22180a); border: 1.5px solid #ffd23f; border-radius: 16px; padding: 10px 16px; min-width: 260px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.6), 0 0 24px rgba(255,210,63,.35); animation: achIn .4s cubic-bezier(.2,1.4,.4,1); transition: opacity .3s, transform .3s; }
+.ach-toast.out { opacity: 0; transform: translate(-50%, -12px); }
+.ach-toast .trophy { font-size: 28px; color: #ffd23f; text-shadow: 0 0 12px #ffb02a; }
+.ach-toast small { display: block; font-size: 11px; color: #e8c880; }
+.ach-toast b { display: block; font-size: 16px; color: #fff4d0; }
+.ach-toast em { font-style: normal; font-size: 13px; color: #bff6ff; }
+@keyframes achIn { from { opacity: 0; transform: translate(-50%, -20px) scale(.9); } }
+#scr-victory { background: radial-gradient(ellipse at 50% 30%, rgba(90,40,140,.55), rgba(6,3,12,.97) 70%); }
+#victory-text p { font-family: Georgia, serif; font-size: 18px; line-height: 1.6; margin: 0 0 14px; color: #ece2fa; opacity: 0; animation: fadeUp 1s forwards; }
+#scr-victory h2 { color: #ffe08a; text-shadow: 0 0 24px rgba(255,200,80,.6); }

@@ -42,40 +42,84 @@ const PERKS = [
 ];
 
 const ENEMIES = {
-  rat:      { name: ['Щур', 'Rat'], spr: 'rat', hp: 14, dmg: 6, spd: 128, r: 11, xp: 1, minF: 1, w: 10, col: '#8a7a6a' },
-  skel:     { name: ['Скелет', 'Skeleton'], spr: 'skel', hp: 30, dmg: 10, spd: 78, r: 13, xp: 2, minF: 1, w: 8, col: '#d8d2c0' },
-  archer:   { name: ['Кістяний лучник', 'Bone Archer'], spr: 'archer', hp: 22, dmg: 9, spd: 66, r: 13, xp: 3, minF: 2, w: 5, col: '#b8c98e',
+  rat:      { name: ['Щур', 'Rat'], spr: 'rat', hp: 14, dmg: 6, spd: 128, r: 11, xp: 1, col: '#8a7a6a', pack: 2 },
+  skel:     { name: ['Скелет', 'Skeleton'], spr: 'skel', hp: 30, dmg: 10, spd: 78, r: 13, xp: 2, col: '#d8d2c0' },
+  archer:   { name: ['Кістяний лучник', 'Bone Archer'], spr: 'archer', hp: 22, dmg: 9, spd: 66, r: 13, xp: 3, col: '#b8c98e',
               ranged: { cd: 2.3, spd: 230, keep: 170, color: '#9dff6a' } },
-  slime:    { name: ['Слиз', 'Slime'], spr: 'slime', hp: 34, dmg: 9, spd: 60, r: 14, xp: 3, minF: 2, w: 5, split: true, col: '#3fbf5a' },
-  ghost:    { name: ['Привид', 'Ghost'], spr: 'ghost', hp: 24, dmg: 9, spd: 72, r: 13, xp: 3, minF: 3, w: 4, phase: true, col: '#c8dcff' },
-  bomber:   { name: ['Підривник', 'Bomber'], spr: 'bomber', hp: 18, dmg: 26, spd: 150, r: 12, xp: 3, minF: 3, w: 4, explode: true, col: '#ff7a1a' },
-  cultist:  { name: ['Культист', 'Cultist'], spr: 'cultist', hp: 44, dmg: 10, spd: 55, r: 13, xp: 5, minF: 4, w: 3, teleport: true, col: '#b0203f',
+  slime:    { name: ['Слиз', 'Slime'], spr: 'slime', hp: 34, dmg: 9, spd: 60, r: 14, xp: 3, split: 'slimeling', col: '#3fbf5a' },
+  ghost:    { name: ['Привид', 'Ghost'], spr: 'ghost', hp: 24, dmg: 9, spd: 72, r: 13, xp: 3, phase: true, col: '#c8dcff' },
+  bomber:   { name: ['Підривник', 'Bomber'], spr: 'bomber', hp: 18, dmg: 26, spd: 150, r: 12, xp: 3, explode: true, col: '#ff7a1a' },
+  cultist:  { name: ['Культист', 'Cultist'], spr: 'cultist', hp: 44, dmg: 10, spd: 55, r: 13, xp: 5, teleport: true, col: '#b0203f',
               ranged: { cd: 2.7, spd: 200, spread: 3, keep: 210, color: '#ff4ad2' } },
-  golem:    { name: ['Голем', 'Golem'], spr: 'golem', hp: 130, dmg: 18, spd: 46, r: 18, xp: 8, minF: 6, w: 2, charge: true, col: '#7a6e60' },
-  slimeling:{ name: ['Слизеня', 'Slimeling'], spr: 'slime', hp: 10, dmg: 5, spd: 98, r: 8, xp: 1, minF: 99, w: 0, scale: 0.6, col: '#3fbf5a' },
+  golem:    { name: ['Голем', 'Golem'], spr: 'golem', hp: 130, dmg: 18, spd: 46, r: 18, xp: 8, charge: true, col: '#7a6e60' },
+  slimeling:{ name: ['Слизеня', 'Slimeling'], spr: 'slime', hp: 10, dmg: 5, spd: 98, r: 8, xp: 1, scale: 0.6, col: '#3fbf5a' },
+  bat:      { name: ['Кажан', 'Bat'], spr: 'bat', hp: 12, dmg: 6, spd: 150, r: 10, xp: 1, erratic: true, fly: true, col: '#6a5a7a', pack: 3 },
+  drowned:  { name: ['Утопленик', 'Drowned'], spr: 'drowned', hp: 44, dmg: 11, spd: 56, r: 13, xp: 3, col: '#6aa898' },
+  shroom:   { name: ['Грибник', 'Shroomling'], spr: 'shroom', hp: 36, dmg: 10, spd: 55, r: 13, xp: 3, cloud: true, col: '#c03a4a' },
+  puffer:   { name: ['Спорова куля', 'Spore Puff'], spr: 'puffer', hp: 16, dmg: 14, spd: 120, r: 11, xp: 2, explode: true, cloud: true, col: '#b08ae0' },
+  spider:   { name: ['Павук', 'Spider'], spr: 'spider', hp: 22, dmg: 8, spd: 108, r: 12, xp: 2, col: '#4a3a5a',
+              ranged: { cd: 2.6, spd: 210, keep: 140, color: '#f0ecff', slow: true } },
+  wolf:     { name: ['Тіньовий вовк', 'Shadow Wolf'], spr: 'wolf', hp: 26, dmg: 9, spd: 155, r: 12, xp: 2, col: '#6a6a72', pack: 3 },
+  treant:   { name: ['Деревник', 'Treant'], spr: 'treant', hp: 120, dmg: 16, spd: 42, r: 17, xp: 7, col: '#4a8a3a' },
+  wisp:     { name: ['Блукаючий вогник', 'Wisp'], spr: 'wisp', hp: 18, dmg: 8, spd: 85, r: 10, xp: 2, phase: true, glow: '#7af0c0', col: '#7af0c0' },
+  icebat:   { name: ['Крижаний кажан', 'Frost Bat'], spr: 'icebat', hp: 14, dmg: 7, spd: 150, r: 10, xp: 2, erratic: true, fly: true, chill: true, col: '#9ad8ff', pack: 3 },
+  yeti:     { name: ['Єті', 'Yeti'], spr: 'yeti', hp: 140, dmg: 18, spd: 50, r: 18, xp: 8, charge: true, col: '#e0eef8' },
+  wraith:   { name: ['Морозний примарник', 'Frost Wraith'], spr: 'wraith', hp: 30, dmg: 9, spd: 66, r: 13, xp: 4, phase: true, col: '#bff0ff',
+              ranged: { cd: 3, spd: 190, keep: 200, color: '#bff0ff', slow: true } },
+  iceslime: { name: ['Крижаний слиз', 'Ice Slime'], spr: 'iceslime', hp: 38, dmg: 9, spd: 58, r: 14, xp: 3, split: 'slimeling', chill: true, col: '#8ad0f0' },
+  scarab:   { name: ['Скарабей', 'Scarab'], spr: 'scarab', hp: 12, dmg: 7, spd: 140, r: 9, xp: 1, col: '#3a8a9a', pack: 4 },
+  mummy:    { name: ['Мумія', 'Mummy'], spr: 'mummy', hp: 64, dmg: 12, spd: 50, r: 14, xp: 4, chill: true, col: '#d8cca0' },
+  cgolem:   { name: ['Кришталевий голем', 'Crystal Golem'], spr: 'cgolem', hp: 140, dmg: 18, spd: 46, r: 18, xp: 8, charge: true, col: '#ff8af0' },
+  gemslime: { name: ['Самоцвітний слиз', 'Gem Slime'], spr: 'gemslime', hp: 40, dmg: 10, spd: 62, r: 14, xp: 4, split: 'slimeling', col: '#ff6ad8' },
+  imp:      { name: ['Біс', 'Imp'], spr: 'imp', hp: 30, dmg: 10, spd: 85, r: 12, xp: 4, teleport: true, col: '#d03a1a',
+              ranged: { cd: 2.2, spd: 240, keep: 190, color: '#ff7a2a' } },
+  fgolem:   { name: ['Ковальський голем', 'Forge Golem'], spr: 'fgolem', hp: 150, dmg: 20, spd: 46, r: 18, xp: 9, charge: true, col: '#ff6a2a' },
+  book:     { name: ['Живий фоліант', 'Living Tome'], spr: 'book', hp: 26, dmg: 9, spd: 80, r: 11, xp: 3, fly: true, col: '#e8dcc0',
+              ranged: { cd: 2, spd: 220, keep: 200, spread: 2, color: '#ffe0a0' } },
+  shadow:   { name: ['Тінь', 'Shade'], spr: 'shadow', hp: 28, dmg: 11, spd: 112, r: 12, xp: 3, phase: true, col: '#5a2a6a' },
+  eye:      { name: ['Око Безодні', 'Abyssal Eye'], spr: 'eye', hp: 54, dmg: 12, spd: 48, r: 14, xp: 5, fly: true, col: '#c06aff',
+              ranged: { cd: 3.2, spd: 170, keep: 220, radial: 8, color: '#d890ff' } },
 };
-
-const BOSSES = [
-  { name: ['Кістяний Король', 'The Bone King'], won: ['переможений', 'has fallen'], spr: 'king', scale: 6, r: 32, col: '#ffcc33' },
-  { name: ['Матір Слизу', 'Mother of Slime'], won: ['переможена', 'has fallen'], spr: 'mother', scale: 7, r: 36, col: '#b45cff' },
-  { name: ['Пожирач Тіні', 'The Shadow Devourer'], won: ['переможений', 'has fallen'], spr: 'devourer', scale: 6.5, r: 32, col: '#ff2a4a' },
-];
 
 // Герої. Стартове спорядження — у items.js
 const HEROES = {
-  wanderer: { name: ['Мандрівник', 'Wanderer'], desc: ['Останній послушник монастиря. Посох, мантія і впертість.', 'The monastery\'s last novice. A staff, a robe and stubbornness.'],
-              hp: 100, cost: 0, bullet: '#8fd8ff', skin: '#e0b48a', eye: '#fff2b0',
+  wanderer: { name: ['Мандрівник', 'Wanderer'], desc: ['Сільський хлопець, якого дзвін обрав першим. Посох, торба і впертість.', 'A village lad the bell chose first. A staff, a satchel and stubbornness.'],
+              hp: 100, cost: 0, bullet: '#8fd8ff',
               stats: [['Здоров\'я 100', 'Health 100'], ['Посох: збалансовані атаки', 'Staff: balanced attacks'], ['Без слабких місць', 'No weak spots']] },
-  witch:    { name: ['Відьма', 'Witch'], desc: ['Вигнанка з болотяних сіл. Її сфери вибухають і палять.', 'An exile from the marsh villages. Her orbs explode and burn.'],
-              hp: 75, burn: 0.15, spd: 1.05, cost: 60, bullet: '#ff8cf0', skin: '#e8c0a0', eye: '#ff9cf0',
-              stats: [['Здоров\'я 75', 'Health 75'], ['Сфера: вибухи по площі', 'Orb: area explosions'], ['15% шанс підпалу', '15% ignite chance']] },
-  warden:   { name: ['Вартовий', 'Warden'], desc: ['Колишній страж печатей. Закутий у лати, стріляє з лука.', 'A former seal guardian. Clad in plate, armed with a bow.'],
-              hp: 140, armor: 1, dmgB: 0.1, spd: 0.92, cost: 100, bullet: '#ffd27a', skin: '#c9a080', eye: '#9fd8ff',
-              stats: [['Здоров\'я 140', 'Health 140'], ['Лук і лати', 'Bow and plate armor'], ['+10% урону', '+10% damage']] },
-  shade:    { name: ['Тінь', 'Shade'], desc: ['Найманка Ордену, що втекла від нього. Кинджали і ривки.', 'An Order assassin who fled it. Daggers and dashes.'],
-              hp: 85, crit: 0.2, dashCd: 0.6, spd: 1.15, cost: 160, bullet: '#ff5a6a', skin: '#6a6470', eye: '#ff4050',
-              stats: [['Здоров\'я 85', 'Health 85'], ['Кинджали, +20% криту', 'Daggers, +20% crit'], ['Ривок на 40% частіше', 'Dash 40% more often']] },
+  witch:    { name: ['Друїдка', 'Druid'], desc: ['Ельфійка з лісів над монастирем. Її сфери вибухають і палять.', 'An elf from the forests above the monastery. Her orbs explode and burn.'],
+              hp: 80, burn: 0.15, cost: 60, bullet: '#ff8cf0',
+              stats: [['Здоров\'я 80', 'Health 80'], ['Сфера: вибухи по площі', 'Orb: area explosions'], ['15% шанс підпалу', '15% ignite chance']] },
+  warden:   { name: ['Слідопит', 'Ranger'], desc: ['Ельф-мисливець, що шукає зниклу сестру. Стріляє далеко і влучно.', 'An elven hunter searching for his lost sister. Shoots far and true.'],
+              hp: 95, crit: 0.1, dmgB: 0.1, spd: 1.06, cost: 100, bullet: '#ffd27a',
+              stats: [['Здоров\'я 95', 'Health 95'], ['Лук: дальні стріли', 'Bow: long-range arrows'], ['+10% урону, +10% криту', '+10% damage, +10% crit']] },
+  shade:    { name: ['Травниця', 'Herbalist'], desc: ['Дівчина з села під горою. Метає серпи і швидко загоює рани.', 'A girl from the village below the hill. Throws sickles and heals fast.'],
+              hp: 90, crit: 0.15, dashCd: 0.6, spd: 1.12, regen: 0.6, cost: 160, bullet: '#9aff8a',
+              stats: [['Здоров\'я 90, регенерація', 'Health 90, regeneration'], ['Серпи: дуже швидкі кидки', 'Sickles: very fast throws'], ['Ривок на 40% частіше', 'Dash 40% more often']] },
 };
+
+// ===== Досягнення =====
+const ACH = [
+  { id: 'first_blood', r: 10, n: ['Перша кров', 'First Blood'], d: ['Знищ першого ворога', 'Slay your first enemy'], goal: () => [Save.stats.kills, 1] },
+  { id: 'hunter', r: 30, n: ['Мисливець', 'Hunter'], d: ['Знищ 500 ворогів', 'Slay 500 enemies'], goal: () => [Save.stats.kills, 500] },
+  { id: 'reaper', r: 100, n: ['Жнець', 'Reaper'], d: ['Знищ 5000 ворогів', 'Slay 5000 enemies'], goal: () => [Save.stats.kills, 5000] },
+  { id: 'floor10', r: 20, n: ['Біля воріт', 'At the Gates'], d: ['Досягни 10-го поверху', 'Reach floor 10'], goal: () => [Save.stats.bestFloor, 10] },
+  { id: 'floor25', r: 40, n: ['Глибше за всіх', 'Deeper Than Most'], d: ['Досягни 25-го поверху', 'Reach floor 25'], goal: () => [Save.stats.bestFloor, 25] },
+  { id: 'floor50', r: 80, n: ['Половина шляху', 'Halfway Down'], d: ['Досягни 50-го поверху', 'Reach floor 50'], goal: () => [Save.stats.bestFloor, 50] },
+  { id: 'abyss', r: 300, n: ['Дно Безодні', 'The Bottom of the Abyss'], d: ['Переможи Серце Безодні на 100-му поверсі', 'Defeat the Heart of the Abyss on floor 100'], goal: () => [Save.stats.wins || 0, 1] },
+  { id: 'kingslayer', r: 20, n: ['Вбивця королів', 'Kingslayer'], d: ['Переможи першого боса', 'Defeat your first boss'], goal: () => [Save.stats.bosses, 1] },
+  { id: 'bosses10', r: 80, n: ['Ловець чудовиськ', 'Monster Hunter'], d: ['Переможи 10 босів', 'Defeat 10 bosses'], goal: () => [Save.stats.bosses, 10] },
+  { id: 'worlds', r: 40, n: ['Мандрівник світів', 'World Walker'], d: ['Побувай у 5 різних локаціях', 'Visit 5 different locations'], goal: () => [Object.keys(Save.biomes || {}).length, 5] },
+  { id: 'items50', r: 30, n: ['Збирач', 'Collector'], d: ['Знайди 50 предметів', 'Find 50 items'], goal: () => [Save.stats.items, 50] },
+  { id: 'legend', r: 40, n: ['Легенда', 'Legendary'], d: ['Знайди легендарний предмет', 'Find a legendary item'], goal: () => [Save.stats.legends || 0, 1] },
+  { id: 'armed', r: 60, n: ['У всеозброєнні', 'Fully Armed'], d: ['Одягни 4 епічні або кращі предмети одночасно', 'Wear 4 epic or better items at once'], goal: null },
+  { id: 'scribe', r: 60, n: ['Літописець', 'Chronicler'], d: ['Збери всі сувої', 'Collect every scroll'], goal: () => [Save.lore, LORE.scrolls.length] },
+  { id: 'souls', r: 50, n: ['Ловець душ', 'Soul Catcher'], d: ['Збери 1000 душ загалом', 'Gather 1000 souls in total'], goal: () => [Save.stats.totalSouls, 1000] },
+  { id: 'roots', r: 40, n: ['Коріння знань', 'Roots of Knowledge'], d: ['Вивчи вершину будь-якої гілки дерева', 'Learn the final skill of any tree branch'], goal: () => [TREE.filter(b => b.nodes.some(n => n.tier === 3 && Save.meta[n.id])).length, 1] },
+  { id: 'fellowship', r: 60, n: ['Братство', 'Fellowship'], d: ['Відкрий усіх героїв', 'Unlock every hero'], goal: () => [Object.keys(HEROES).filter(h => Save.heroes[h]).length, Object.keys(HEROES).length] },
+  { id: 'frenzy', r: 30, n: ['Шал', 'Frenzy'], d: ['Зроби серію з 50 вбивств', 'Reach a 50-kill streak'], goal: null },
+  { id: 'untouched', r: 60, n: ['Недоторканий', 'Untouchable'], d: ['Переможи боса, не отримавши жодного удару', 'Defeat a boss without taking a hit'], goal: null },
+  { id: 'swift', r: 50, n: ['Стрімкий спуск', 'Swift Descent'], d: ['Досягни 10-го поверху менш ніж за 8 хвилин', 'Reach floor 10 in under 8 minutes'], goal: null },
+];
 
 // ===== Дерево навичок (постійна прокачка за душі) =====
 const TREE = [
@@ -113,8 +157,8 @@ const nodeUnlocked = n => !n.req || n.req.some(r => (Save.meta[r] || 0) > 0);
 // ===== Збереження =====
 const SAVE_KEY = 'bezodnia_save_v1';
 const DEFAULT_SETTINGS = { music: 0.5, sfx: 0.8, vibration: true, shake: true, dmgNumbers: true, lighting: 'high', joystick: 'float', fps: false, lang: null };
-const DEFAULT_STATS = { runs: 0, kills: 0, bestFloor: 0, bosses: 0, totalSouls: 0, bestLevel: 0, playTime: 0, items: 0 };
-const freshSave = settings => ({ souls: 0, meta: {}, heroes: { wanderer: true }, hero: 'wanderer', stats: { ...DEFAULT_STATS }, settings, tutorial: false, prologue: false, lore: 0, run: null });
+const DEFAULT_STATS = { runs: 0, kills: 0, bestFloor: 0, bosses: 0, totalSouls: 0, bestLevel: 0, playTime: 0, items: 0, legends: 0, wins: 0 };
+const freshSave = settings => ({ souls: 0, meta: {}, heroes: { wanderer: true }, hero: 'wanderer', stats: { ...DEFAULT_STATS }, settings, tutorial: false, prologue: false, lore: 0, run: null, ach: {}, biomes: {} });
 let Save = freshSave({ ...DEFAULT_SETTINGS });
 
 function loadSave() {
@@ -129,6 +173,8 @@ function loadSave() {
         settings: { ...DEFAULT_SETTINGS, ...(s.settings || {}) },
       };
       if (!HEROES[Save.hero]) Save.hero = 'wanderer';
+      Save.ach = s.ach || {}; Save.biomes = s.biomes || {};
+      if (Save.run && (!Save.run.v || Save.run.v < 2)) Save.run = null; // забіги старої версії несумісні
       // перенос зі старого «Вівтаря душ» (v1.0)
       const m = Save.meta;
       if (m.revive && !m.tarmor) m.tarmor = 1;

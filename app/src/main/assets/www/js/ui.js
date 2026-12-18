@@ -11,21 +11,20 @@ const UI = (() => {
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     current = id;
-    const r = { menu: renderMenu, heroes: renderHeroes, tree: renderTree, records: renderRecords, settings: renderSettings, chronicle: renderChronicle, gear: renderGear, pause: renderPause }[id];
+    const r = { menu: renderMenu, heroes: renderHeroes, tree: renderTree, records: renderRecords, settings: renderSettings, chronicle: renderChronicle, gear: renderGear, pause: renderPause, ach: renderAch }[id];
     if (r) r();
   }
   function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; }
   const souls = () => document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
   const fakeHero = id => ({ hero: id, gear: startGear(id) });
-  const heroPreview = (id, sc) => spritePreview(heroSprite(fakeHero(id)), sc);
+  const heroCard = id => { const im = new Image(); im.src = 'img/' + id + '_card.png'; im.alt = L(HEROES[id].name); im.className = 'card-img'; return im; };
 
   // ---------- Меню ----------
   function renderMenu() {
     souls();
     $('menu-hero').textContent = L(HEROES[Save.hero].name);
     const pv = $('menu-hero-pv'); pv.innerHTML = '';
-    if (Save.run) pv.appendChild(spritePreview(heroSprite(Save.run.P), 5));
-    else pv.appendChild(heroPreview(Save.hero, 5));
+    pv.appendChild(heroCard(Save.run ? Save.run.P.hero : Save.hero));
     const c = $('btn-continue');
     c.classList.toggle('hidden', !Save.run);
     if (Save.run) c.textContent = T('continue', Save.run.R.floor, L(HEROES[Save.run.P.hero].name));
@@ -37,7 +36,7 @@ const UI = (() => {
     for (const [id, h] of Object.entries(HEROES)) {
       const owned = !!Save.heroes[id], sel = Save.hero === id;
       const card = document.createElement('div'); card.className = 'card hero' + (sel ? ' sel' : '');
-      const pv = document.createElement('div'); pv.className = 'pv'; pv.appendChild(heroPreview(id, 4));
+      const pv = document.createElement('div'); pv.className = 'pv'; pv.appendChild(heroCard(id));
       if (!owned) pv.classList.add('locked');
       const info = document.createElement('div'); info.className = 'info';
       info.innerHTML = `<h3>${esc(L(h.name))}</h3><p>${esc(L(h.desc))}</p><ul>${h.stats.map(s => `<li>${esc(L(s))}</li>`).join('')}</ul>`;
@@ -49,7 +48,7 @@ const UI = (() => {
         if (Save.souls < h.cost) btn.classList.add('off');
         btn.onclick = () => {
           if (Save.souls < h.cost) { Sound.play('deny'); toast(T('no_souls'), '#ff7a7a', 1400); return; }
-          Save.souls -= h.cost; Save.heroes[id] = true; Save.hero = id; persist(); Sound.play('level'); renderHeroes();
+          Save.souls -= h.cost; Save.heroes[id] = true; Save.hero = id; persist(); Sound.play('level'); checkAch(); renderHeroes();
         };
       }
       info.appendChild(btn);
@@ -94,7 +93,7 @@ const UI = (() => {
       if (Save.souls < cost) btn.classList.add('off');
       btn.onclick = () => {
         if (Save.souls < cost) { Sound.play('deny'); toast(T('no_souls'), '#ff7a7a', 1400); return; }
-        Save.souls -= cost; Save.meta[n.id] = lv + 1; persist(); Sound.play('pick'); vibrate(20); renderTree();
+        Save.souls -= cost; Save.meta[n.id] = lv + 1; persist(); Sound.play('pick'); vibrate(20); checkAch(); renderTree();
       };
     }
     box.appendChild(btn);
@@ -201,7 +200,7 @@ const UI = (() => {
     $('gear-coins').textContent = R.coins;
     const l = $('slots-l'), r = $('slots-r'); l.innerHTML = ''; r.innerHTML = '';
     l.append(slotTile('head'), slotTile('armor')); r.append(slotTile('weapon'), slotTile('charm'));
-    const doll = $('doll'); doll.innerHTML = ''; doll.appendChild(spritePreview(heroSprite(P), 6));
+    const doll = $('doll'); doll.innerHTML = ''; const dd = P.dir; P.dir = 'front'; doll.appendChild(spritePreview(heroSprite(P), 2)); P.dir = dd;
     $('gear-stats').innerHTML = statRows().map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
     $('bag-count').textContent = P.bag.length + '/12';
     const g = $('bag-grid'); g.innerHTML = '';
@@ -248,7 +247,7 @@ const UI = (() => {
       eq.onclick = () => {
         const i = itemSel.i, old = P.gear[it.slot];
         P.gear[it.slot] = it; if (old) P.bag[i] = old; else P.bag.splice(i, 1);
-        applyGear(P); Sound.play('pick'); vibrate(15); itemSel = null; renderGear();
+        applyGear(P); checkArmed(); Sound.play('pick'); vibrate(15); itemSel = null; renderGear();
       };
       const sv = document.createElement('button'); sv.className = 'btn';
       sv.innerHTML = `${esc(T('salvage'))} · +${itemValue(it)} <span class="coin-i"></span>`;
@@ -338,8 +337,8 @@ const UI = (() => {
     const c = $('minimap'), g = c.getContext('2d'), k = c.width / MW;
     g.clearRect(0, 0, c.width, c.height);
     g.fillStyle = 'rgba(8,5,14,0.75)'; g.fillRect(0, 0, c.width, c.height);
-    g.fillStyle = '#5c4f78';
-    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (explored[j * MW + i] && M.t[j * MW + i]) g.fillRect(i * k, j * k, k, k);
+    const mc = { 1: lighten(M.biome.floor.a, 0.35), 2: M.biome.hazard && M.biome.hazard.kind === 'quicksand' ? '#8a7040' : '#2a6a9a', 3: '#e0501a', 4: '#05030a' };
+    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) { const v = M.t[j * MW + i]; if (explored[j * MW + i] && v) { g.fillStyle = mc[v]; g.fillRect(i * k, j * k, k, k); } }
     const dot = (x, y, col, r) => { g.fillStyle = col; g.fillRect(x / TILE * k - r / 2, y / TILE * k - r / 2, r, r); };
     const ex = (x, y) => explored[Math.floor(y / TILE) * MW + Math.floor(x / TILE)];
     if (ex(M.stairs.x, M.stairs.y)) dot(M.stairs.x, M.stairs.y, M.stairsOpen ? '#b07aff' : '#5a2030', 5);
@@ -360,6 +359,26 @@ const UI = (() => {
     setTimeout(() => t.remove(), ms);
   }
   function clearToasts() { $('toasts').innerHTML = ''; }
+  function achToast(a) {
+    const t = document.createElement('div'); t.className = 'ach-toast';
+    t.innerHTML = `<span class="trophy">★</span><span><small>${esc(T('ach_unlocked'))}</small><b>${esc(L(a.n))}</b><em>+${a.r} <span class="soul-i"></span></em></span>`;
+    document.body.appendChild(t); vibrate(40);
+    setTimeout(() => t.classList.add('out'), 3200); setTimeout(() => t.remove(), 3600);
+  }
+  function renderAch() {
+    const done = ACH.filter(a => Save.ach[a.id]).length;
+    $('ach-count').textContent = done + ' / ' + ACH.length;
+    $('ach-list').innerHTML = ACH.map(a => {
+      const ok = !!Save.ach[a.id]; let prog = '';
+      if (!ok && a.goal) { const [v, g] = a.goal(); prog = `<div class="prog"><i style="width:${Math.min(100, v / g * 100)}%"></i></div><small>${Math.min(v, g)} / ${g}</small>`; }
+      return `<div class="ach${ok ? ' ok' : ''}"><span class="trophy">${ok ? '★' : '☆'}</span><div><b>${esc(L(a.n))}</b><p>${esc(L(a.d))}</p>${prog}</div><em>+${a.r} <span class="soul-i"></span></em></div>`;
+    }).join('');
+  }
+  function showVictory() {
+    leaveGame();
+    $('victory-text').innerHTML = LORE.ending.map((p, i) => `<p style="animation-delay:${0.3 + i * 1.1}s">${esc(L(p))}</p>`).join('');
+    show('victory');
+  }
 
   function floorBanner(n, sub, boss, quote) {
     const b = $('banner');
@@ -397,12 +416,20 @@ const UI = (() => {
     });
     const move = e => {
       if (e.pointerId !== joy.id) return;
-      let dx = e.clientX - joy.bx, dy = e.clientY - joy.by; const l = Math.hypot(dx, dy);
-      if (l > joy.r) { dx = dx / l * joy.r; dy = dy / l * joy.r; }
+      let dx = e.clientX - joy.bx, dy = e.clientY - joy.by; const l = Math.hypot(dx, dy) || 1;
+      const nx = dx / l, ny = dy / l;
+      if (l > joy.r) {
+        // плаваючий джойстик тягнеться за пальцем, фіксований просто впирається в край
+        if (Save.settings.joystick !== 'fixed') {
+          joy.bx = e.clientX - nx * joy.r; joy.by = e.clientY - ny * joy.r;
+          const base = $('joy-base'); base.style.left = joy.bx + 'px'; base.style.top = joy.by + 'px';
+        }
+        dx = nx * joy.r; dy = ny * joy.r;
+      }
       setKnob(dx, dy);
-      const k = Math.min(1, l / joy.r); const dz = 0.12;
+      const k = Math.min(1, l / joy.r), dz = 0.12;
       if (k < dz) { input.jx = input.jy = 0; }
-      else { const kk = (k - dz) / (1 - dz); input.jx = dx / (l || 1) * kk; input.jy = dy / (l || 1) * kk; }
+      else { const kk = Math.min(1, (k - dz) / (0.7 - dz)); input.jx = nx * kk; input.jy = ny * kk; }
     };
     zone.addEventListener('pointermove', move);
     const end = e => {
@@ -450,6 +477,8 @@ const UI = (() => {
     $('btn-again').addEventListener('click', () => { Sound.play('click'); startRun(); });
     $('btn-d-tree').addEventListener('click', () => { Sound.play('click'); backToMenu(); show('tree'); });
     $('btn-d-menu').addEventListener('click', () => { Sound.play('click'); backToMenu(); });
+    $('btn-deeper').addEventListener('click', () => { Sound.play('click'); hideAll(); $('hud').classList.remove('hidden'); M.stairsOpen = true; G.state = 'play'; });
+    $('btn-victory-end').addEventListener('click', () => { Sound.play('click'); hideAll(); R.souls += 200; finishRun(false); });
   }
 
   function backToMenu() { leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu'); }
@@ -467,7 +496,7 @@ const UI = (() => {
       else resume();
       return true;
     }
-    if (G.state === 'choice') return true;
+    if (G.state === 'choice' || G.state === 'victory') return true;
     if (G.state === 'dead') { backToMenu(); return true; }
     if (G.state === 'menu' && current === 'tree' && treeSel) { treeSel = null; renderTree(); return true; }
     if (G.state === 'menu' && current && current !== 'menu') { show(current === 'prologue' && !prologueThen ? 'chronicle' : 'menu'); return true; }
@@ -477,5 +506,5 @@ const UI = (() => {
   function init() { bindSettings(); bindInput(); bindButtons(); layoutJoystick(); }
 
   return { init, show, hideAll, enterGame, leaveGame, pause, resume, openChoice, showDeath, updateHud, setBoss, setAction, drawMinimap,
-    hurtFlash, toast, clearToasts, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
+    hurtFlash, toast, clearToasts, achToast, showVictory, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
 })();

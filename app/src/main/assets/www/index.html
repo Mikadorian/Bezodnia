@@ -50,8 +50,11 @@
         <button class="btn" data-go="heroes" data-i18n="heroes"></button>
         <button class="btn" data-go="tree" data-i18n="tree"></button>
       </div>
-      <div class="row3">
+      <div class="row2">
         <button class="btn" data-go="chronicle" data-i18n="chronicle"></button>
+        <button class="btn" data-go="ach" data-i18n="achievements"></button>
+      </div>
+      <div class="row2">
         <button class="btn" data-go="records" data-i18n="records"></button>
         <button class="btn" data-go="settings" data-i18n="settings"></button>
       </div>
@@ -89,6 +92,22 @@
   <div class="list">
     <button class="btn ghost" id="btn-read-prologue" data-i18n="read_prologue"></button>
     <div id="scroll-list" class="list"></div>
+  </div>
+</section>
+
+<!-- ============ Досягнення ============ -->
+<section id="scr-ach" class="screen panel-screen">
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="achievements"></h2><span class="wallet" id="ach-count"></span></header>
+  <div class="list" id="ach-list"></div>
+</section>
+
+<!-- ============ Перемога ============ -->
+<section id="scr-victory" class="screen">
+  <div class="prologue-wrap">
+    <h2 data-i18n="victory_title"></h2>
+    <div id="victory-text"></div>
+    <button class="btn primary big" id="btn-deeper" data-i18n="go_deeper"></button>
+    <button class="btn" id="btn-victory-end" data-i18n="end_run"></button>
   </div>
 </section>
 
@@ -188,6 +207,8 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
+<script src="js/heroimg.js"></script>
+<script src="js/biomes.js"></script>
 <script src="js/lore.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/items.js"></script>

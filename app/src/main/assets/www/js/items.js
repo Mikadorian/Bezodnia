@@ -16,6 +16,7 @@ const WEAPONS = {
 };
 // Броня змінює тіло героя
 const ARMORS = {
+  garb:    { name: ['Дорожній одяг', 'Travel Clothes'], body: 'none', native: true, base: {}, cols: ['#6a5a4a'] },
   robe:    { name: ['Мантія', 'Robe'], body: 'robe', base: { speed: 0.06 }, cols: ['#3d6185', '#6b2d84', '#2f6b4a', '#7a2a2a', '#3a3a4a'] },
   leather: { name: ['Шкірянка', 'Leathers'], body: 'leather', base: { armor: 1, crit: 0.03 }, cols: ['#6a4a2a', '#4a3a2a', '#2a2833', '#5a3a3a'] },
   mail:    { name: ['Кольчуга', 'Chainmail'], body: 'mail', base: { armor: 2, hp: 15 }, cols: ['#7a808a', '#6a7078', '#8a8070'] },
@@ -98,15 +99,15 @@ function makeItem(slot, type, rar, floor, col) {
 }
 function randomItem(floor, luck = 0, minRar = 0) {
   const slot = pickOne(['weapon', 'weapon', 'armor', 'armor', 'head', 'charm']);
-  const type = pickOne(Object.keys(ITEM_TYPES[slot]).filter(t => slot !== 'head' || t !== 'crown' || Math.random() < 0.3));
+  const type = pickOne(Object.keys(ITEM_TYPES[slot]).filter(t => !ITEM_TYPES[slot][t].native && (slot !== 'head' || t !== 'crown' || Math.random() < 0.3)));
   return makeItem(slot, type, Math.max(minRar, rollRarity(floor, luck)), floor);
 }
 
 const START_GEAR = {
-  wanderer: { weapon: ['staff', '#7a5a3a'], armor: ['robe', '#3d6185'], head: ['hood', '#2f4a6b'] },
-  witch:    { weapon: ['orb', '#3a2a4a'], armor: ['robe', '#6b2d84'], head: ['hat', '#4a1f5c'] },
-  warden:   { weapon: ['bow', '#8a5a2a'], armor: ['plate', '#5c6370'], head: ['helm', '#8a909a'] },
-  shade:    { weapon: ['daggers', '#b8c0cc'], armor: ['leather', '#2a2833'], head: ['hood', '#1d1c26'] },
+  wanderer: { weapon: ['staff', '#7a5a3a'], armor: ['garb', '#6a5a4a'] },
+  witch:    { weapon: ['orb', '#2a4a2a'], armor: ['garb', '#3a5a2a'] },
+  warden:   { weapon: ['bow', '#8a5a2a'], armor: ['garb', '#3a5a2a'] },
+  shade:    { weapon: ['daggers', '#b8c0cc'], armor: ['garb', '#4a5a30'] },
 };
 function startGear(hero) {
   const g = { weapon: null, armor: null, head: null, charm: null };
@@ -146,7 +147,6 @@ function applyGear(p) {
   const w = WEAPONS[p.gear.weapon.type];
   p.wtype = p.gear.weapon.type;
   p.baseDmg = 10 * p.gear.weapon.power * w.dmg;
-  p.sprKey = heroSpriteKey(p);
 }
 
 // ---- Піксельні іконки предметів 8×8 ----
@@ -155,6 +155,7 @@ const ITEM_ART = {
   bow: ['..ww....', '.w..s...', 'w...s...', 'w...s...', 'w...s...', 'w...s...', '.w..s...', '..ww....'],
   daggers: ['m......m', '.m....m.', '..m..m..', '...mm...', '...tt...', '..t..t..', '.t....t.', '........'],
   orb: ['..gggg..', '.gGgggg.', 'gGgggggg', 'gggggggg', 'gggggggg', '.gggggg.', '..gggg..', '...ww...'],
+  garb: ['........', '.mm..mm.', 'mmmmmmmm', 'm.mttm.m', '..mmmm..', '..mmmm..', '..m..m..', '........'],
   robe: ['..m..m..', '.mmmmmm.', 'mmmmmmmm', 'm.mttm.m', '..mmmm..', '..mmmm..', '.mmmmmm.', 'mmmmmmmm'],
   leather: ['........', '.mm..mm.', 'mmmmmmmm', 'm.mmmm.m', '..mttm..', '..mmmm..', '..mmmm..', '........'],
   mail: ['........', '.mmmmmm.', 'mMmMmMmm', 'm.MmMm.m', '..mMmM..', '..MmMm..', '..mMmM..', '........'],
