@@ -23,96 +23,140 @@
       <div id="res"><span class="coin-i"></span><b id="coins">0</b><span class="soul-i"></span><b id="souls-run">0</b></div>
     </div>
   </div>
-  <div id="floor-lbl"></div>
   <div id="combo"></div>
   <div id="boss-bar" class="hidden"><div id="boss-name"></div><div class="bbar"><div id="boss-fill"></div></div></div>
-  <button id="btn-pause" aria-label="Пауза"><i></i><i></i></button>
+  <button id="btn-pause" aria-label="Pause"><i></i><i></i></button>
+  <button id="btn-bag" aria-label="Gear"><span class="bag-i"></span><b id="bag-badge" class="hidden">0</b></button>
   <div id="joy-base"><div id="joy-knob"></div></div>
   <button id="btn-act" class="hidden"></button>
-  <button id="btn-dash"><span>Ривок</span></button>
+  <button id="btn-dash"><span data-i18n="dash"></span></button>
   <div id="toasts"></div>
 </div>
 <div id="hurt"></div>
-<div id="banner"><div id="banner-t"></div><div id="banner-s"></div></div>
+<div id="banner"><div id="banner-t"></div><div id="banner-s"></div><div id="banner-q"></div></div>
 
 <!-- ============ Головне меню ============ -->
 <section id="scr-menu" class="screen">
   <div class="menu-wrap">
     <div class="title">
       <div id="menu-hero-pv" class="hero-pv"></div>
-      <h1>Безодня</h1>
-      <p class="sub">Спустись якомога глибше</p>
+      <h1 data-i18n="title"></h1>
+      <p class="sub" data-i18n="tagline"></p>
     </div>
     <div class="menu-btns">
-      <button class="btn primary big" id="btn-play">Почати забіг</button>
+      <button class="btn primary big hidden" id="btn-continue"></button>
+      <button class="btn primary big" id="btn-play" data-i18n="new_run"></button>
       <div class="row2">
-        <button class="btn" data-go="heroes">Герої</button>
-        <button class="btn" data-go="altar">Вівтар душ</button>
+        <button class="btn" data-go="heroes" data-i18n="heroes"></button>
+        <button class="btn" data-go="tree" data-i18n="tree"></button>
       </div>
-      <div class="row2">
-        <button class="btn" data-go="records">Рекорди</button>
-        <button class="btn" data-go="settings">Налаштування</button>
+      <div class="row3">
+        <button class="btn" data-go="chronicle" data-i18n="chronicle"></button>
+        <button class="btn" data-go="records" data-i18n="records"></button>
+        <button class="btn" data-go="settings" data-i18n="settings"></button>
       </div>
     </div>
-    <div class="menu-foot"><span class="soul-i"></span><b class="souls-total">0</b> душ · Герой: <b id="menu-hero"></b></div>
+    <div class="menu-foot"><span class="soul-i"></span><b class="souls-total">0</b> <span data-i18n="souls_word"></span> · <span data-i18n="hero_word"></span>: <b id="menu-hero"></b></div>
+  </div>
+</section>
+
+<!-- ============ Пролог ============ -->
+<section id="scr-prologue" class="screen">
+  <div class="prologue-wrap">
+    <h2 data-i18n="prologue"></h2>
+    <div id="prologue-text"></div>
+    <button class="btn primary big" id="btn-descend" data-i18n="descend"></button>
   </div>
 </section>
 
 <!-- ============ Герої ============ -->
 <section id="scr-heroes" class="screen panel-screen">
-  <header><button class="back" data-go="menu" aria-label="Назад">‹</button><h2>Герої</h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="heroes"></h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
   <div class="list" id="hero-list"></div>
 </section>
 
-<!-- ============ Вівтар душ ============ -->
-<section id="scr-altar" class="screen panel-screen">
-  <header><button class="back" data-go="menu" aria-label="Назад">‹</button><h2>Вівтар душ</h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
-  <p class="hint">Душі лишаються після смерті. Вклади їх у постійні покращення.</p>
-  <div class="list" id="altar-list"></div>
+<!-- ============ Дерево навичок ============ -->
+<section id="scr-tree" class="screen panel-screen">
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="tree"></h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
+  <p class="hint" data-i18n="tree_hint"></p>
+  <div class="tabs" id="tree-tabs"></div>
+  <div id="tree-view"></div>
+</section>
+
+<!-- ============ Хроніка ============ -->
+<section id="scr-chronicle" class="screen panel-screen">
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="chronicle"></h2><span class="wallet" id="lore-count"></span></header>
+  <div class="list">
+    <button class="btn ghost" id="btn-read-prologue" data-i18n="read_prologue"></button>
+    <div id="scroll-list" class="list"></div>
+  </div>
 </section>
 
 <!-- ============ Рекорди ============ -->
 <section id="scr-records" class="screen panel-screen">
-  <header><button class="back" data-go="menu" aria-label="Назад">‹</button><h2>Рекорди</h2><span></span></header>
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="records"></h2><span></span></header>
   <div class="depth"><div id="depth-meter"><i></i></div><b id="depth-val"></b></div>
   <div class="list" id="records-list"></div>
 </section>
 
 <!-- ============ Налаштування ============ -->
 <section id="scr-settings" class="screen panel-screen">
-  <header><button class="back" id="btn-set-back" aria-label="Назад">‹</button><h2>Налаштування</h2><span></span></header>
+  <header><button class="back" id="btn-set-back" aria-label="Back">‹</button><h2 data-i18n="settings"></h2><span></span></header>
   <div class="list">
-    <div class="group">Звук</div>
-    <label class="set"><span>Музика</span><input type="range" id="set-music" min="0" max="100"><em id="set-music-v"></em></label>
-    <label class="set"><span>Ефекти</span><input type="range" id="set-sfx" min="0" max="100"><em id="set-sfx-v"></em></label>
-    <div class="group">Гра</div>
-    <div class="set"><span>Вібрація</span><button class="toggle" id="set-vibration" aria-label="Вібрація"><i></i></button></div>
-    <div class="set"><span>Тремтіння екрана</span><button class="toggle" id="set-shake" aria-label="Тремтіння екрана"><i></i></button></div>
-    <div class="set"><span>Цифри урону</span><button class="toggle" id="set-dmgNumbers" aria-label="Цифри урону"><i></i></button></div>
-    <div class="set col"><span>Джойстик</span>
-      <div class="seg"><button data-seg="joystick" data-val="float">Плаваючий</button><button data-seg="joystick" data-val="fixed">Фіксований</button></div></div>
-    <div class="group">Графіка</div>
-    <div class="set col"><span>Освітлення</span>
-      <div class="seg"><button data-seg="lighting" data-val="high">Динамічне</button><button data-seg="lighting" data-val="low">Просте</button></div></div>
-    <div class="set"><span>Показувати FPS</span><button class="toggle" id="set-fps" aria-label="FPS"><i></i></button></div>
-    <div class="group">Прогрес</div>
-    <button class="btn danger" id="btn-reset">Скинути прогрес</button>
-    <p class="ver">Безодня · версія 1.0</p>
+    <div class="group" data-i18n="g_lang"></div>
+    <div class="set col"><span data-i18n="language"></span>
+      <div class="seg"><button data-seg="lang" data-val="uk">Українська</button><button data-seg="lang" data-val="en">English</button></div></div>
+    <div class="group" data-i18n="g_sound"></div>
+    <label class="set"><span data-i18n="music"></span><input type="range" id="set-music" min="0" max="100"><em id="set-music-v"></em></label>
+    <label class="set"><span data-i18n="sfx"></span><input type="range" id="set-sfx" min="0" max="100"><em id="set-sfx-v"></em></label>
+    <div class="group" data-i18n="g_game"></div>
+    <div class="set"><span data-i18n="vibration"></span><button class="toggle" id="set-vibration" aria-label="Vibration"><i></i></button></div>
+    <div class="set"><span data-i18n="shake"></span><button class="toggle" id="set-shake" aria-label="Screen shake"><i></i></button></div>
+    <div class="set"><span data-i18n="dmg_numbers"></span><button class="toggle" id="set-dmgNumbers" aria-label="Damage numbers"><i></i></button></div>
+    <div class="set col"><span data-i18n="joystick"></span>
+      <div class="seg"><button data-seg="joystick" data-val="float" data-i18n="joy_float"></button><button data-seg="joystick" data-val="fixed" data-i18n="joy_fixed"></button></div></div>
+    <div class="group" data-i18n="g_graphics"></div>
+    <div class="set col"><span data-i18n="lighting"></span>
+      <div class="seg"><button data-seg="lighting" data-val="high" data-i18n="light_high"></button><button data-seg="lighting" data-val="low" data-i18n="light_low"></button></div></div>
+    <div class="set"><span data-i18n="show_fps"></span><button class="toggle" id="set-fps" aria-label="FPS"><i></i></button></div>
+    <div class="group" data-i18n="g_progress"></div>
+    <button class="btn danger" id="btn-reset" data-i18n="reset"></button>
+    <p class="ver" data-i18n="version"></p>
   </div>
 </section>
 
 <!-- ============ Пауза ============ -->
 <section id="scr-pause" class="screen panel-screen dim">
-  <header><span></span><h2>Пауза</h2><span></span></header>
+  <header><span></span><h2 data-i18n="pause"></h2><span></span></header>
   <div class="list">
     <p class="pinfo" id="pause-info"></p>
     <div class="pstats" id="pause-stats"></div>
-    <div class="group">Навички</div>
+    <button class="btn gearbtn" id="btn-gear"><span data-i18n="gear"></span><b id="pause-bag"></b></button>
+    <div class="group" data-i18n="skills"></div>
     <div class="perks" id="pause-perks"></div>
-    <button class="btn primary" id="btn-resume">Продовжити</button>
-    <button class="btn" id="btn-p-settings">Налаштування</button>
-    <button class="btn danger" id="btn-giveup">Завершити забіг</button>
+    <button class="btn primary" id="btn-resume" data-i18n="resume"></button>
+    <div class="row2">
+      <button class="btn" id="btn-p-settings" data-i18n="settings"></button>
+      <button class="btn danger" id="btn-giveup" data-i18n="give_up"></button>
+    </div>
+    <p class="ver" data-i18n="autosave"></p>
   </div>
+</section>
+
+<!-- ============ Спорядження ============ -->
+<section id="scr-gear" class="screen panel-screen dim">
+  <header><button class="back" id="btn-gear-back" aria-label="Back">‹</button><h2 data-i18n="gear"></h2><span class="wallet"><span class="coin-i"></span><b id="gear-coins">0</b></span></header>
+  <div class="list">
+    <div class="paperdoll">
+      <div class="slots" id="slots-l"></div>
+      <div class="doll" id="doll"></div>
+      <div class="slots" id="slots-r"></div>
+    </div>
+    <div class="pstats" id="gear-stats"></div>
+    <div class="group"><span data-i18n="bag"></span> <span id="bag-count"></span></div>
+    <div id="bag-grid"></div>
+  </div>
+  <div id="item-sheet" class="sheet"></div>
 </section>
 
 <!-- ============ Вибір навички ============ -->
@@ -129,21 +173,24 @@
 <section id="scr-death" class="screen dim">
   <div class="death-wrap">
     <h2 id="death-title"></h2>
-    <div class="souls-gain"><span class="soul-i big"></span><b id="death-souls"></b><span>душ</span></div>
+    <div class="souls-gain"><span class="soul-i big"></span><b id="death-souls"></b><span data-i18n="souls_word"></span></div>
     <div class="list" id="death-stats"></div>
-    <button class="btn primary big" id="btn-again">Новий забіг</button>
+    <button class="btn primary big" id="btn-again" data-i18n="new_run"></button>
     <div class="row2">
-      <button class="btn" id="btn-d-altar">Вівтар душ</button>
-      <button class="btn" id="btn-d-menu">Меню</button>
+      <button class="btn" id="btn-d-tree" data-i18n="tree"></button>
+      <button class="btn" id="btn-d-menu" data-i18n="menu"></button>
     </div>
   </div>
 </section>
 
 <!-- ============ Діалог ============ -->
-<div id="confirm"><div class="box"><h3 id="cf-title"></h3><p id="cf-text"></p><div class="row2"><button class="btn" id="cf-no">Скасувати</button><button class="btn danger" id="cf-yes">Так</button></div></div></div>
+<div id="confirm"><div class="box"><h3 id="cf-title"></h3><p id="cf-text"></p><div class="row2"><button class="btn" id="cf-no" data-i18n="cancel"></button><button class="btn danger" id="cf-yes" data-i18n="yes"></button></div></div></div>
 
+<script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
+<script src="js/lore.js"></script>
 <script src="js/sprites.js"></script>
+<script src="js/items.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/map.js"></script>
 <script src="js/game.js"></script>

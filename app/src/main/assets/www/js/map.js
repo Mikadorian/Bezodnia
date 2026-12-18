@@ -3,9 +3,9 @@
 const MW = 64, MH = 64, TILE = 32, TP = 16; // TP: пікселів текстури на клітинку
 
 const THEMES = [
-  { name: 'Катакомби', f1: '#2b2535', f2: '#272130', line: '#1c1724', brick: '#3b3251', brick2: '#342c48', mort: '#1f1a2b', top: '#15111d', hi: '#4c4268', moss: '#2f4a38', bone: '#cfc6b0', amb: 0.9 },
-  { name: 'Крижані гроти', f1: '#222c38', f2: '#1f2833', line: '#161d27', brick: '#2f4257', brick2: '#2a3a4e', mort: '#18212d', top: '#10161f', hi: '#4a6684', moss: '#3a6a7a', bone: '#c9dbe6', amb: 0.9 },
-  { name: 'Пекельна кузня', f1: '#2f2121', f2: '#2a1d1d', line: '#1e1414', brick: '#4a2a26', brick2: '#42241f', mort: '#211312', top: '#170d0c', hi: '#6a3a30', moss: '#5a2a10', bone: '#d8c0a8', amb: 0.88 },
+  { name: ['Катакомби', 'Catacombs'], f1: '#2b2535', f2: '#272130', line: '#1c1724', brick: '#3b3251', brick2: '#342c48', mort: '#1f1a2b', top: '#15111d', hi: '#4c4268', moss: '#2f4a38', bone: '#cfc6b0', amb: 0.9 },
+  { name: ['Крижані гроти', 'Frozen Grottoes'], f1: '#222c38', f2: '#1f2833', line: '#161d27', brick: '#2f4257', brick2: '#2a3a4e', mort: '#18212d', top: '#10161f', hi: '#4a6684', moss: '#3a6a7a', bone: '#c9dbe6', amb: 0.9 },
+  { name: ['Пекельна кузня', 'Infernal Forge'], f1: '#2f2121', f2: '#2a1d1d', line: '#1e1414', brick: '#4a2a26', brick2: '#42241f', mort: '#211312', top: '#170d0c', hi: '#6a3a30', moss: '#5a2a10', bone: '#d8c0a8', amb: 0.88 },
 ];
 const themeFor = floor => THEMES[Math.floor((floor - 1) / 5) % THEMES.length];
 
@@ -28,7 +28,7 @@ function bfs(t, sx, sy, maxD) {
   return d;
 }
 
-function genMap(floor, boss) {
+function genMap(floor, boss, opts = {}) {
   const t = new Uint8Array(MW * MH);
   const rooms = [];
   const carve = (x, y, w, h) => {
@@ -97,9 +97,10 @@ function genMap(floor, boss) {
   if (!boss) {
     const free = rooms.map((r, i) => i).filter(i => i !== 0 && i !== stairsRoom);
     free.sort(() => Math.random() - 0.5);
-    const nCh = 1 + (Math.random() < 0.45 ? 1 : 0);
+    const nCh = 1 + (Math.random() < 0.45 ? 1 : 0) + (opts.extraChest ? 1 : 0);
     for (let k = 0; k < nCh && free.length; k++) { const p = pick(rooms[free.pop()]); m.chests.push({ x: p.x, y: p.y, open: false }); }
     if (free.length && (floor % 5 === 4 || Math.random() < 0.55)) { const r = rooms[free.pop()]; const c = cen(r); m.shrine = { ...tileC(c.x, c.y), used: false }; }
+    if (opts.scroll) { const r = rooms[free.length ? free.pop() : stairsRoom]; m.scroll = { ...pick(r), taken: false }; }
   }
   // факели на стінах, що дивляться на підлогу
   for (let j = 1; j < MH - 1; j++) for (let i = 1; i < MW - 1; i++) {

@@ -47,10 +47,6 @@ const SPRITE_ART = {
 };
 
 const PALETTES = {
-  hero_wanderer: ['hero', { h: '#2f4a6b', s: '#e0b48a', E: '#fff2b0', c: '#3d6185', b: '#c9a227', d: '#2a1f1a' }],
-  hero_witch:    ['hero', { h: '#4a1f5c', s: '#e8c0a0', E: '#ff9cf0', c: '#6b2d84', b: '#3ddc97', d: '#24121e' }],
-  hero_warden:   ['hero', { h: '#8a909a', s: '#c9a080', E: '#9fd8ff', c: '#5c6370', b: '#c94a3a', d: '#33363c' }],
-  hero_shade:    ['hero', { h: '#1d1c26', s: '#6a6470', E: '#ff4050', c: '#2a2833', b: '#7a7a85', d: '#121118' }],
   rat:      ['rat', { f: '#7a6a5a', p: '#c98a8a', R: '#ff3030', t: '#c98a8a' }],
   skel:     ['skel', { w: '#d8d2c0', K: '#ff4a1a', k: '#3a3230' }],
   archer:   ['skel', { w: '#bfc99a', K: '#6aff9a', k: '#2c3324' }],
@@ -126,4 +122,37 @@ function buildSprites() {
 function spritePreview(key, scale) {
   const s = SPR[key]; const c = makeCanvas(s.w * scale, s.h * scale); const g = c.getContext('2d');
   g.imageSmoothingEnabled = false; g.drawImage(s.img, 0, 0, c.width, c.height); return c;
+}
+
+// ===== Складений спрайт героя: голова від шолома, тіло від броні =====
+const HEAD_ART = {
+  hood:  ['....h', '...hh', '..hhh', '.hhss', '.hsEs', '.hhss'],
+  hat:   ['....h', '...hh', '..hhh', 'hhhhh', '.hsEs', '..sss'],
+  cap:   ['.....', '...hh', '..hhh', '.hhhh', '.hsEs', '..sss'],
+  helm:  ['...hh', '..hhh', '.hhhh', '.hkkk', '.hkEk', '.hhhh'],
+  crown: ['.....', '..h.h', '..hhh', '.ssss', '.sEss', '..sss'],
+  none:  ['.....', '...ss', '..sss', '.ssss', '.sEss', '..sss'],
+};
+const BODY_ART = {
+  robe:    ['..ccc', '.cccc', '.cccb', '.cccc', '.cccc', '..dd.'],
+  leather: ['..ccc', '.cccc', '..cbb', '..ccc', '..cc.', '..dd.'],
+  mail:    ['..ccc', '.cCcc', '.cccb', '.cCcc', '..cc.', '..dd.'],
+  plate:   ['.cccc', 'ccCcc', '.cccb', '.cCcc', '..cc.', '..dd.'],
+};
+function heroSpriteKey(p) {
+  const h = HEROES[p.hero], hd = p.gear.head, ar = p.gear.armor;
+  return ['hero', p.hero, hd ? hd.type + hd.col + hd.rar : 'none', ar ? ar.type + ar.col + ar.rar : 'robe'].join(':');
+}
+function heroSprite(p) {
+  const key = p.sprKey || heroSpriteKey(p);
+  if (SPR[key]) return key;
+  const h = HEROES[p.hero], hd = p.gear.head, ar = p.gear.armor;
+  const head = HEAD_ART[hd ? HEADS[hd.type].art : 'none'];
+  const body = BODY_ART[ar ? ARMORS[ar.type].body : 'robe'];
+  const bc = ar ? ar.col : '#3a3a4a';
+  const trim = ar && ar.rar > 0 ? RARITY[ar.rar].c : lighten(bc, 0.45);
+  const pal = { h: hd ? hd.col : '#3a3a4a', s: h.skin, E: h.eye, k: '#0c0a12', c: bc, C: lighten(bc, 0.3), b: trim, d: '#241a16' };
+  if (hd && hd.type === 'crown') pal.h = '#ffcc33';
+  SPR[key] = buildSprite({ half: [...head, ...body] }, pal);
+  return key;
 }

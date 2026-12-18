@@ -48,6 +48,7 @@ const Sound = (() => {
 
   const FX = {
     shoot: () => tone(880 + Math.random() * 120, 420, 0.07, 'square', 0.05),
+    bow: () => { noise(0.08, 0.12, 3000, 'bandpass', 0, 900); tone(300, 180, 0.06, 'triangle', 0.05); },
     hit: () => noise(0.05, 0.12, 2400, 'bandpass'),
     kill: () => { tone(320, 80, 0.16, 'square', 0.08); noise(0.12, 0.1, 900); },
     hurt: () => { tone(160, 60, 0.25, 'sawtooth', 0.18); noise(0.18, 0.2, 700); },

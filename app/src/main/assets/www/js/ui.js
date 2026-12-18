@@ -6,24 +6,30 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtTime = s => { s = Math.floor(s); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 
 const UI = (() => {
-  let current = 'menu', settingsBack = 'menu', choiceSrc = 0, choiceList = [];
+  let current = 'menu', settingsBack = 'menu', choiceSrc = 0, treeBranch = 0, treeSel = null, itemSel = null, prologueThen = null;
 
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     current = id;
-    if (id === 'menu') renderMenu();
-    if (id === 'heroes') renderHeroes();
-    if (id === 'altar') renderAltar();
-    if (id === 'records') renderRecords();
-    if (id === 'settings') renderSettings();
+    const r = { menu: renderMenu, heroes: renderHeroes, tree: renderTree, records: renderRecords, settings: renderSettings, chronicle: renderChronicle, gear: renderGear, pause: renderPause }[id];
+    if (r) r();
   }
   function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; }
+  const souls = () => document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
+  const fakeHero = id => ({ hero: id, gear: startGear(id) });
+  const heroPreview = (id, sc) => spritePreview(heroSprite(fakeHero(id)), sc);
 
   // ---------- Меню ----------
   function renderMenu() {
-    document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
-    $('menu-hero').textContent = HEROES[Save.hero].name;
-    const pv = $('menu-hero-pv'); pv.innerHTML = ''; pv.appendChild(spritePreview('hero_' + Save.hero, 5));
+    souls();
+    $('menu-hero').textContent = L(HEROES[Save.hero].name);
+    const pv = $('menu-hero-pv'); pv.innerHTML = '';
+    if (Save.run) pv.appendChild(spritePreview(heroSprite(Save.run.P), 5));
+    else pv.appendChild(heroPreview(Save.hero, 5));
+    const c = $('btn-continue');
+    c.classList.toggle('hidden', !Save.run);
+    if (Save.run) c.textContent = T('continue', Save.run.R.floor, L(HEROES[Save.run.P.hero].name));
+    $('btn-play').classList.toggle('primary', !Save.run);
   }
 
   function renderHeroes() {
@@ -31,59 +37,94 @@ const UI = (() => {
     for (const [id, h] of Object.entries(HEROES)) {
       const owned = !!Save.heroes[id], sel = Save.hero === id;
       const card = document.createElement('div'); card.className = 'card hero' + (sel ? ' sel' : '');
-      const pv = document.createElement('div'); pv.className = 'pv'; pv.appendChild(spritePreview('hero_' + id, 4));
+      const pv = document.createElement('div'); pv.className = 'pv'; pv.appendChild(heroPreview(id, 4));
       if (!owned) pv.classList.add('locked');
       const info = document.createElement('div'); info.className = 'info';
-      info.innerHTML = `<h3>${esc(h.name)}</h3><p>${esc(h.desc)}</p><ul>${h.stats.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
+      info.innerHTML = `<h3>${esc(L(h.name))}</h3><p>${esc(L(h.desc))}</p><ul>${h.stats.map(s => `<li>${esc(L(s))}</li>`).join('')}</ul>`;
       const btn = document.createElement('button'); btn.className = 'btn small' + (sel ? ' ghost' : owned ? '' : ' gold');
-      if (sel) { btn.textContent = 'Обрано'; btn.disabled = true; }
-      else if (owned) { btn.textContent = 'Обрати'; btn.onclick = () => { Save.hero = id; persist(); Sound.play('click'); renderHeroes(); }; }
+      if (sel) { btn.textContent = T('selected'); btn.disabled = true; }
+      else if (owned) { btn.textContent = T('select'); btn.onclick = () => { Save.hero = id; persist(); Sound.play('click'); renderHeroes(); }; }
       else {
-        btn.innerHTML = `Відкрити · ${h.cost} <span class="soul-i"></span>`;
+        btn.innerHTML = `${esc(T('unlock'))} · ${h.cost} <span class="soul-i"></span>`;
         if (Save.souls < h.cost) btn.classList.add('off');
         btn.onclick = () => {
-          if (Save.souls < h.cost) { Sound.play('deny'); toast('Не вистачає душ', '#ff7a7a', 1400); return; }
+          if (Save.souls < h.cost) { Sound.play('deny'); toast(T('no_souls'), '#ff7a7a', 1400); return; }
           Save.souls -= h.cost; Save.heroes[id] = true; Save.hero = id; persist(); Sound.play('level'); renderHeroes();
         };
       }
       info.appendChild(btn);
       card.append(pv, info); box.appendChild(card);
     }
-    document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
+    souls();
   }
 
-  function renderAltar() {
-    const box = $('altar-list'); box.innerHTML = '';
-    for (const m of META) {
-      const lvl = Save.meta[m.id] || 0, maxed = lvl >= m.max, cost = metaCost(m, lvl);
-      const row = document.createElement('div'); row.className = 'card meta';
-      const pips = Array.from({ length: m.max }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
-      row.innerHTML = `<div class="info"><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p><div class="pips">${pips}</div></div>`;
-      const btn = document.createElement('button'); btn.className = 'btn small' + (maxed ? ' ghost' : ' gold');
-      if (maxed) { btn.textContent = 'Макс.'; btn.disabled = true; }
-      else {
-        btn.innerHTML = `${cost} <span class="soul-i"></span>`;
-        if (Save.souls < cost) btn.classList.add('off');
-        btn.onclick = () => {
-          if (Save.souls < cost) { Sound.play('deny'); toast('Не вистачає душ', '#ff7a7a', 1400); return; }
-          Save.souls -= cost; Save.meta[m.id] = lvl + 1; persist(); Sound.play('pick'); renderAltar();
-        };
-      }
-      row.appendChild(btn); box.appendChild(row);
+  // ---------- Дерево навичок ----------
+  function renderTree() {
+    souls();
+    $('tree-tabs').innerHTML = TREE.map((b, i) => {
+      const spent = b.nodes.reduce((s, n) => s + (Save.meta[n.id] || 0), 0);
+      return `<button class="tab${i === treeBranch ? ' on' : ''}" data-b="${i}" style="--c:${b.col}">${esc(L(b.name))} <small>${spent}</small></button>`;
+    }).join('');
+    $('tree-tabs').querySelectorAll('.tab').forEach(t => t.onclick = () => { treeBranch = +t.dataset.b; treeSel = null; Sound.play('click'); renderTree(); });
+    const b = TREE[treeBranch];
+    const tiers = [0, 1, 2, 3].map(t => b.nodes.filter(n => n.tier === t));
+    $('tree-view').style.setProperty('--c', b.col);
+    $('tree-view').innerHTML = tiers.map((row, ti) => `<div class="tier${ti ? ' linked' : ''}">${row.map(n => {
+      const lv = Save.meta[n.id] || 0, un = nodeUnlocked(n), mx = lv >= n.max;
+      const pips = Array.from({ length: n.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('');
+      return `<button class="node${un ? '' : ' locked'}${lv ? ' has' : ''}${mx ? ' max' : ''}${treeSel === n.id ? ' sel' : ''}" data-n="${n.id}">
+        <span class="ic">${n.icon}${VS}</span><b>${esc(L(n.name))}</b><span class="pips">${pips}</span></button>`;
+    }).join('')}</div>`).join('') + `<div id="node-sheet" class="node-sheet"></div>`;
+    $('tree-view').querySelectorAll('.node').forEach(el => el.onclick = () => { treeSel = el.dataset.n; Sound.play('click'); renderTree(); });
+    renderNodeSheet();
+  }
+  function renderNodeSheet() {
+    const box = $('node-sheet'); if (!box) return;
+    const n = TREE_NODES[treeSel];
+    if (!n) { box.innerHTML = `<p class="muted">${esc(T('tree_pick'))}</p>`; return; }
+    const lv = Save.meta[n.id] || 0, un = nodeUnlocked(n), mx = lv >= n.max, cost = nodeCost(n, lv);
+    const reqTxt = n.req ? n.req.map(r => L(TREE_NODES[r].name)).join(T('or')) : '';
+    box.innerHTML = `<div class="ns-head"><span class="ic">${n.icon}${VS}</span><div><h3>${esc(L(n.name))}</h3><p>${esc(L(n.desc))}</p>
+      <p class="muted">${esc(T('rank', lv, n.max))}${!un ? ' · ' + esc(T('requires', reqTxt)) : ''}</p></div></div>`;
+    const btn = document.createElement('button'); btn.className = 'btn' + (mx ? ' ghost' : ' gold');
+    if (mx) { btn.textContent = T('maxed'); btn.disabled = true; }
+    else if (!un) { btn.textContent = T('locked'); btn.disabled = true; }
+    else {
+      btn.innerHTML = `${esc(T('learn'))} · ${cost} <span class="soul-i"></span>`;
+      if (Save.souls < cost) btn.classList.add('off');
+      btn.onclick = () => {
+        if (Save.souls < cost) { Sound.play('deny'); toast(T('no_souls'), '#ff7a7a', 1400); return; }
+        Save.souls -= cost; Save.meta[n.id] = lv + 1; persist(); Sound.play('pick'); vibrate(20); renderTree();
+      };
     }
-    document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
+    box.appendChild(btn);
+  }
+
+  // ---------- Хроніка ----------
+  function renderChronicle() {
+    $('lore-count').textContent = Save.lore + ' / ' + LORE.scrolls.length;
+    $('scroll-list').innerHTML = LORE.scrolls.map((sc, i) => i < Save.lore
+      ? `<details class="scroll"><summary><span class="num">${i + 1}</span>${esc(L(sc.t))}</summary><p>${esc(L(sc.x))}</p></details>`
+      : `<div class="scroll locked"><span class="num">${i + 1}</span>${esc(T('scroll_locked'))}</div>`).join('');
+  }
+  function showPrologue(then) {
+    prologueThen = then;
+    $('prologue-text').innerHTML = LORE.prologue.map((p, i) => `<p style="animation-delay:${0.3 + i * 0.9}s">${esc(L(p))}</p>`).join('');
+    $('btn-descend').textContent = then ? T('descend') : T('back');
+    $('btn-descend').style.animationDelay = (0.3 + LORE.prologue.length * 0.9) + 's';
+    show('prologue');
   }
 
   function renderRecords() {
     const s = Save.stats;
     const rows = [
-      ['Найглибший поверх', s.bestFloor || '—'], ['Найвищий рівень', s.bestLevel || '—'], ['Забігів', s.runs],
-      ['Ворогів знищено', s.kills], ['Босів переможено', s.bosses], ['Душ зібрано', s.totalSouls], ['Час у безодні', fmtTime(s.playTime)],
+      [T('r_floor'), s.bestFloor || '—'], [T('r_level'), s.bestLevel || '—'], [T('r_runs'), s.runs],
+      [T('r_kills'), s.kills], [T('r_bosses'), s.bosses], [T('r_items'), s.items], [T('r_scrolls'), Save.lore + ' / ' + LORE.scrolls.length],
+      [T('r_souls'), s.totalSouls], [T('r_time'), fmtTime(s.playTime)],
     ];
     $('records-list').innerHTML = rows.map(([k, v]) => `<div class="rec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
-    const max = Math.max(1, s.bestFloor);
-    $('depth-meter').style.setProperty('--d', Math.min(100, max * 4) + '%');
-    $('depth-val').textContent = s.bestFloor ? 'Поверх ' + s.bestFloor : 'Ще не спускався';
+    $('depth-meter').style.setProperty('--d', Math.min(100, Math.max(1, s.bestFloor) * 4) + '%');
+    $('depth-val').textContent = s.bestFloor ? T('floor', s.bestFloor) : T('never_descended');
   }
 
   // ---------- Налаштування ----------
@@ -92,7 +133,7 @@ const UI = (() => {
     $('set-music').value = Math.round(st.music * 100); $('set-music-v').textContent = Math.round(st.music * 100) + '%';
     $('set-sfx').value = Math.round(st.sfx * 100); $('set-sfx-v').textContent = Math.round(st.sfx * 100) + '%';
     for (const k of ['vibration', 'shake', 'dmgNumbers', 'fps']) $('set-' + k).classList.toggle('on', !!st[k]);
-    document.querySelectorAll('[data-seg]').forEach(b => b.classList.toggle('on', st[b.dataset.seg] === b.dataset.val));
+    document.querySelectorAll('[data-seg]').forEach(b => b.classList.toggle('on', (b.dataset.seg === 'lang' ? LANG : st[b.dataset.seg]) === b.dataset.val));
   }
   function bindSettings() {
     $('set-music').addEventListener('input', e => { Save.settings.music = e.target.value / 100; $('set-music-v').textContent = e.target.value + '%'; Sound.setVolume(); persist(); });
@@ -102,12 +143,12 @@ const UI = (() => {
       Save.settings[k] = !Save.settings[k]; persist(); Sound.play('click'); renderSettings(); if (k === 'vibration' && Save.settings.vibration) vibrate(60);
     });
     document.querySelectorAll('[data-seg]').forEach(b => b.addEventListener('click', () => {
-      Save.settings[b.dataset.seg] = b.dataset.val; persist(); Sound.play('click'); renderSettings(); layoutJoystick();
+      Save.settings[b.dataset.seg] = b.dataset.val; persist(); Sound.play('click');
+      if (b.dataset.seg === 'lang') { setLang(b.dataset.val); applyI18n(); }
+      renderSettings(); layoutJoystick();
     }));
-    $('btn-reset').addEventListener('click', () => confirmBox('Скинути весь прогрес?', 'Душі, герої, покращення і рекорди буде видалено. Налаштування залишаться.', () => {
-      resetSave(); toast('Прогрес скинуто', '#ff9a9a'); show('settings');
-    }));
-    $('btn-set-back').addEventListener('click', () => { Sound.play('click'); if (settingsBack === 'pause') { show('pause'); renderPause(); } else show('menu'); });
+    $('btn-reset').addEventListener('click', () => confirmBox(T('reset_q'), T('reset_t'), () => { resetSave(); toast(T('reset_done'), '#ff9a9a'); show('settings'); }));
+    $('btn-set-back').addEventListener('click', () => { Sound.play('click'); show(settingsBack === 'pause' ? 'pause' : 'menu'); });
   }
 
   function confirmBox(title, text, onYes) {
@@ -123,38 +164,121 @@ const UI = (() => {
 
   function pause() {
     if (G.state !== 'play') return;
-    G.state = 'pause'; Sound.play('click'); show('pause'); renderPause();
+    G.state = 'pause'; Sound.play('click'); saveRun(); show('pause');
   }
-  function resume() { hideAll(); G.state = 'play'; Sound.play('click'); input.jx = input.jy = 0; }
+  function resume() { hideAll(); G.state = 'play'; Sound.play('click'); input.jx = input.jy = 0; updateHud(); }
+  function statRows() {
+    const w = WEAPONS[P.wtype];
+    return [
+      [T('s_dmg'), Math.round(playerDamage())], [T('s_aps'), (P.rateMul * w.rate / P.baseRate * (P.buffs.haste > 0 ? 1.4 : 1)).toFixed(1)], [T('s_proj'), P.projectiles + w.proj],
+      [T('s_crit'), Math.round(P.crit * 100) + '%'], [T('s_armor'), Math.round(P.armor)], [T('s_hp'), Math.round(P.maxHp)],
+    ];
+  }
   function renderPause() {
-    $('pause-info').innerHTML = `Поверх <b>${R.floor}</b> · Рівень <b>${P.level}</b> · ${fmtTime(R.time)} · <b>${R.kills}</b> вбивств`;
+    if (!P) return;
+    $('pause-info').innerHTML = T('pause_info', R.floor, P.level, fmtTime(R.time), R.kills);
+    $('pause-bag').textContent = P.bag.length ? P.bag.length + '/12' + (P.newItems ? ' · ' + T('new_n', P.newItems) : '') : '';
     const ps = Object.entries(P.perks);
     $('pause-perks').innerHTML = ps.length ? ps.map(([id, n]) => {
       const pk = PERKS.find(p => p.id === id);
-      return `<div class="perk-chip" style="--c:${RARITY[pk.rar].c}"><span class="ic">${pk.icon}${VS}</span>${esc(pk.name)}${n > 1 ? ' <b>×' + n + '</b>' : ''}</div>`;
-    }).join('') : '<p class="muted">Навичок ще немає. Набирай досвід, щоб їх отримати.</p>';
-    const st = [
-      ['Урон', Math.round(playerDamage())], ['Постріли/с', (P.rateMul / P.baseRate * (P.buffs.haste > 0 ? 1.4 : 1)).toFixed(1)], ['Снаряди', P.projectiles],
-      ['Крит', Math.round(P.crit * 100) + '%'], ['Броня', P.armor], ['Швидкість', Math.round(P.speedMul * 100) + '%'],
-    ];
-    $('pause-stats').innerHTML = st.map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+      return `<div class="perk-chip" style="--c:${RARITY[pk.rar].c}"><span class="ic">${pk.icon}${VS}</span>${esc(L(pk.name))}${n > 1 ? ' <b>×' + n + '</b>' : ''}</div>`;
+    }).join('') : `<p class="muted">${esc(T('no_skills'))}</p>`;
+    $('pause-stats').innerHTML = statRows().map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+  }
+
+  // ---------- Спорядження ----------
+  function slotTile(slot) {
+    const it = P.gear[slot];
+    const el = document.createElement('button'); el.className = 'slot' + (it ? '' : ' empty') + (itemSel && itemSel.where === 'eq' && itemSel.slot === slot ? ' sel' : '');
+    if (it) { el.style.setProperty('--c', RARITY[it.rar].c); el.appendChild(itemIcon(it, 5)); }
+    const lb = document.createElement('span'); lb.textContent = it ? itemName(it) : L(SLOT_NAMES[slot]); el.appendChild(lb);
+    el.onclick = () => { if (!it) return; itemSel = { where: 'eq', slot }; Sound.play('click'); renderGear(); };
+    return el;
+  }
+  function renderGear() {
+    if (!P) return;
+    P.newItems = 0;
+    $('gear-coins').textContent = R.coins;
+    const l = $('slots-l'), r = $('slots-r'); l.innerHTML = ''; r.innerHTML = '';
+    l.append(slotTile('head'), slotTile('armor')); r.append(slotTile('weapon'), slotTile('charm'));
+    const doll = $('doll'); doll.innerHTML = ''; doll.appendChild(spritePreview(heroSprite(P), 6));
+    $('gear-stats').innerHTML = statRows().map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
+    $('bag-count').textContent = P.bag.length + '/12';
+    const g = $('bag-grid'); g.innerHTML = '';
+    if (!P.bag.length) g.innerHTML = `<p class="muted">${esc(T('bag_empty'))}</p>`;
+    P.bag.forEach((it, i) => {
+      const el = document.createElement('button'); el.className = 'bagit' + (itemSel && itemSel.where === 'bag' && itemSel.i === i ? ' sel' : '');
+      el.style.setProperty('--c', RARITY[it.rar].c); el.appendChild(itemIcon(it, 5));
+      const cur = P.gear[it.slot];
+      if (cur && gearScore(it) > gearScore(cur)) { const up = document.createElement('i'); up.className = 'up'; up.textContent = '▲'; el.appendChild(up); }
+      el.onclick = () => { itemSel = { where: 'bag', i }; Sound.play('click'); renderGear(); };
+      g.appendChild(el);
+    });
+    renderItemSheet();
+  }
+  // грубa оцінка, щоб підсвітити покращення
+  function gearScore(it) {
+    let s = 0; const w = { dmg: 100, rate: 90, crit: 80, critdmg: 25, hp: 1, armor: 6, regen: 10, speed: 40, magnet: 10, xp: 30, coins: 20, leech: 300, burn: 40 };
+    for (const [k, v] of Object.entries(it.stats)) s += (w[k] || 0) * v;
+    if (it.slot === 'weapon') s += it.power * WEAPONS[it.type].dmg * WEAPONS[it.type].rate * 60;
+    return s;
+  }
+  function renderItemSheet() {
+    const box = $('item-sheet');
+    let it = null;
+    if (itemSel && itemSel.where === 'bag') it = P.bag[itemSel.i];
+    if (itemSel && itemSel.where === 'eq') it = P.gear[itemSel.slot];
+    if (!it) { box.classList.remove('on'); box.innerHTML = ''; return; }
+    const cur = itemSel.where === 'bag' ? P.gear[it.slot] : null;
+    const rc = RARITY[it.rar].c;
+    let html = `<button class="sheet-x" aria-label="Close">×</button><div class="is-head" style="--c:${rc}"><div class="is-ic"></div><div><h3 style="color:${rc}">${esc(itemName(it))}</h3>
+      <p class="muted">${esc(L(RARITY[it.rar].n))} · ${esc(L(SLOT_NAMES[it.slot]))} · ${esc(T('ilvl', it.lvl))}</p></div></div>`;
+    if (it.slot === 'weapon') html += `<p class="winfo">${esc(L(WEAPONS[it.type].info))}</p>`;
+    const lines = itemLines(it), curMap = cur ? Object.fromEntries(itemLines(cur)) : {};
+    html += `<div class="is-stats">${lines.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b>${cur ? cmp(v, curMap[k]) : ''}</div>`).join('')}`;
+    if (cur) for (const [k, v] of itemLines(cur)) if (!lines.some(l => l[0] === k)) html += `<div class="lost"><span>${esc(k)}</span><b>—</b><em class="dn">${esc(v)}</em></div>`;
+    html += `</div>`;
+    if (cur) html += `<p class="muted">${esc(T('equipped_now', itemName(cur)))}</p>`;
+    box.innerHTML = html;
+    box.querySelector('.is-ic').appendChild(itemIcon(it, 6));
+    box.querySelector('.sheet-x').onclick = () => { itemSel = null; renderGear(); };
+    if (itemSel.where === 'bag') {
+      const row = document.createElement('div'); row.className = 'row2';
+      const eq = document.createElement('button'); eq.className = 'btn primary'; eq.textContent = T('equip');
+      eq.onclick = () => {
+        const i = itemSel.i, old = P.gear[it.slot];
+        P.gear[it.slot] = it; if (old) P.bag[i] = old; else P.bag.splice(i, 1);
+        applyGear(P); Sound.play('pick'); vibrate(15); itemSel = null; renderGear();
+      };
+      const sv = document.createElement('button'); sv.className = 'btn';
+      sv.innerHTML = `${esc(T('salvage'))} · +${itemValue(it)} <span class="coin-i"></span>`;
+      sv.onclick = () => { P.bag.splice(itemSel.i, 1); R.coins += itemValue(it); Sound.play('coin'); itemSel = null; renderGear(); };
+      row.append(eq, sv); box.appendChild(row);
+    }
+    box.classList.add('on');
+  }
+  function cmp(v, old) {
+    if (old === undefined) return `<em class="up">${esc(T('new_stat'))}</em>`;
+    const a = parseFloat(String(v).replace(/[^\d.\-]/g, '')), b = parseFloat(String(old).replace(/[^\d.\-]/g, ''));
+    if (isNaN(a) || isNaN(b) || Math.abs(a - b) < 0.005) return '';
+    return `<em class="${a > b ? 'up' : 'dn'}">${a > b ? '▲' : '▼'} ${esc(old)}</em>`;
   }
 
   function openChoice(title, perks, src) {
-    if (!perks.length) { toast('Ти вже маєш усі навички', '#c9b8ff'); return; }
-    G.state = 'choice'; choiceSrc = src; choiceList = perks;
+    if (!perks.length) { toast(T('all_perks'), '#c9b8ff'); return; }
+    G.state = 'choice'; choiceSrc = src;
     $('choice-title').textContent = title;
-    $('choice-sub').textContent = src === 0 ? 'Обери навичку' : 'Обери дар';
+    $('choice-sub').textContent = src === 0 ? T('pick_skill') : T('pick_gift');
     const box = $('choice-cards'); box.innerHTML = '';
     perks.forEach((pk, i) => {
       const n = P.perks[pk.id] || 0, rar = RARITY[pk.rar];
       const c = document.createElement('button'); c.className = 'pcard'; c.style.setProperty('--c', rar.c); c.style.animationDelay = (i * 0.07) + 's';
-      c.innerHTML = `<span class="ic">${pk.icon}${VS}</span><span class="tx"><span class="rar">${rar.n}${pk.max > 1 ? ` · ${n}/${pk.max}` : ''}</span><b>${esc(pk.name)}</b><span class="ds">${esc(pk.desc)}</span></span>`;
+      c.innerHTML = `<span class="ic">${pk.icon}${VS}</span><span class="tx"><span class="rar">${esc(L(rar.n))}${pk.max > 1 ? ` · ${n}/${pk.max}` : ''}</span><b>${esc(L(pk.name))}</b><span class="ds">${esc(L(pk.desc))}</span></span>`;
       c.onclick = () => { applyPerk(pk); closeChoice(); };
       box.appendChild(c);
     });
     const rr = $('btn-reroll');
-    rr.textContent = 'Переролл · ' + P.rerolls;
+    rr.textContent = T('reroll', P.rerolls);
     rr.disabled = P.rerolls <= 0;
     show('choice');
   }
@@ -167,9 +291,9 @@ const UI = (() => {
 
   function showDeath(r) {
     leaveGame();
-    $('death-title').textContent = r.gaveUp ? 'Ти покинув безодню' : 'Безодня забрала тебе';
-    const rows = [['Поверх', r.floor], ['Рівень', r.level], ['Вбивств', r.kills], ['Час', fmtTime(r.time)], ['Монет зібрано', r.coins], ['Душі з забігу', r.souls], ['Бонус глибини', '+' + r.bonus]];
-    $('death-stats').innerHTML = rows.map(([k, v]) => `<div class="rec"><span>${k}</span><b>${v}</b></div>`).join('');
+    $('death-title').textContent = r.gaveUp ? T('left_abyss') : T('abyss_took');
+    const rows = [[T('d_floor'), r.floor], [T('d_level'), r.level], [T('d_kills'), r.kills], [T('d_time'), fmtTime(r.time)], [T('d_items'), r.items], [T('d_souls'), r.souls], [T('d_bonus'), '+' + r.bonus]];
+    $('death-stats').innerHTML = rows.map(([k, v]) => `<div class="rec"><span>${esc(k)}</span><b>${v}</b></div>`).join('');
     $('death-souls').textContent = '+' + r.earned;
     show('death');
   }
@@ -182,25 +306,26 @@ const UI = (() => {
     $('hp-fill').style.width = (hpK * 100) + '%';
     $('hp-txt').textContent = Math.ceil(Math.max(0, P.hp)) + ' / ' + Math.round(P.maxHp);
     $('xp-fill').style.width = Math.min(100, P.xp / xpNeed(P.level) * 100) + '%';
-    $('lvl-txt').textContent = 'Рів. ' + P.level;
+    $('lvl-txt').textContent = T('lvl_short', P.level) + ' · ' + T('floor', R.floor);
     $('coins').textContent = R.coins; $('souls-run').textContent = R.souls;
-    $('floor-lbl').textContent = 'Поверх ' + R.floor;
     const dk = P.dashCd > 0 ? 1 - P.dashCd / (2.4 * P.dashCdMul) : 1;
     $('btn-dash').style.setProperty('--k', (dk * 360) + 'deg');
     $('btn-dash').classList.toggle('ready', dk >= 1);
+    const badge = $('bag-badge');
+    badge.classList.toggle('hidden', !P.newItems); badge.textContent = P.newItems;
     const combo = $('combo');
-    if (R.combo >= 5) { combo.textContent = 'Серія ×' + R.combo; combo.classList.add('on'); } else combo.classList.remove('on');
-    const bk = Object.keys(P.buffs).map(k => k + (k === 'shield' ? P.shield : Math.ceil(P.buffs[k]))).join(',');
+    if (R.combo >= 5) { combo.textContent = T('combo', R.combo); combo.classList.add('on'); } else combo.classList.remove('on');
+    const bk = LANG + Object.keys(P.buffs).map(k => k + (k === 'shield' ? P.shield : Math.ceil(P.buffs[k]))).join(',');
     if (bk !== lastBuffKey) {
       lastBuffKey = bk;
-      $('buffs').innerHTML = Object.keys(P.buffs).map(k => `<span class="buff" style="--c:${BUFFS[k].col}">${BUFFS[k].n} ${k === 'shield' ? '×' + P.shield : Math.ceil(P.buffs[k]) + 'с'}</span>`).join('');
+      $('buffs').innerHTML = Object.keys(P.buffs).map(k => `<span class="buff" style="--c:${BUFFS[k].col}">${esc(L(BUFFS[k].n))} ${k === 'shield' ? '×' + P.shield : Math.ceil(P.buffs[k]) + T('sec')}</span>`).join('');
     }
     const b = E.find(e => e.boss && !e.dead && e.aggro);
     if (b) $('boss-fill').style.width = Math.max(0, b.hp / b.maxHp * 100) + '%';
   }
   function setBoss(e) {
     $('boss-bar').classList.toggle('hidden', !e);
-    if (e) { $('boss-name').textContent = e.name; $('boss-fill').style.width = '100%'; }
+    if (e) { $('boss-name').textContent = L(e.name); $('boss-fill').style.width = '100%'; }
   }
   let actVisible = false;
   function setAction(txt) {
@@ -219,6 +344,7 @@ const UI = (() => {
     const ex = (x, y) => explored[Math.floor(y / TILE) * MW + Math.floor(x / TILE)];
     if (ex(M.stairs.x, M.stairs.y)) dot(M.stairs.x, M.stairs.y, M.stairsOpen ? '#b07aff' : '#5a2030', 5);
     if (M.shrine && !M.shrine.used && ex(M.shrine.x, M.shrine.y)) dot(M.shrine.x, M.shrine.y, '#e8c8ff', 4);
+    if (M.scroll && !M.scroll.taken && ex(M.scroll.x, M.scroll.y)) dot(M.scroll.x, M.scroll.y, '#f2d27a', 4);
     for (const ch of M.chests) if (!ch.open && ex(ch.x, ch.y)) dot(ch.x, ch.y, '#ffd23f', 4);
     for (const e of E) if (!e.dead && e.aggro) dot(e.x, e.y, e.boss ? '#ff3a5a' : '#c0304a', e.boss ? 5 : 2);
     dot(P.x, P.y, '#ffffff', 4);
@@ -233,14 +359,14 @@ const UI = (() => {
     setTimeout(() => t.classList.add('out'), ms - 300);
     setTimeout(() => t.remove(), ms);
   }
-
   function clearToasts() { $('toasts').innerHTML = ''; }
 
-  function floorBanner(n, sub, boss) {
+  function floorBanner(n, sub, boss, quote) {
     const b = $('banner');
     b.className = boss ? 'boss' : '';
-    $('banner-t').textContent = boss ? 'Лігво' : 'Поверх ' + n;
+    $('banner-t').textContent = boss ? T('lair') : T('floor', n);
     $('banner-s').textContent = sub;
+    $('banner-q').textContent = quote || '';
     void b.offsetWidth; b.classList.add('go');
   }
 
@@ -289,11 +415,13 @@ const UI = (() => {
     $('btn-dash').addEventListener('pointerdown', e => { e.preventDefault(); input.dash = true; });
     $('btn-act').addEventListener('pointerdown', e => { e.preventDefault(); useShrine(); });
     $('btn-pause').addEventListener('click', pause);
+    $('btn-bag').addEventListener('click', () => { pause(); itemSel = null; show('gear'); });
 
     addEventListener('keydown', e => {
       input.keys[e.code] = true;
       if (e.code === 'Space' || e.code === 'ShiftLeft') input.dash = true;
       if (e.code === 'KeyE') useShrine();
+      if (e.code === 'KeyI' && G.state === 'play') { pause(); show('gear'); }
       if (e.code === 'Escape') { if (G.state === 'play') pause(); else if (G.state === 'pause') resume(); }
     });
     addEventListener('keyup', e => { input.keys[e.code] = false; });
@@ -305,32 +433,49 @@ const UI = (() => {
       const b = e.target.closest('[data-go]');
       if (b) { Sound.play('click'); if (b.dataset.go === 'settings') settingsBack = 'menu'; show(b.dataset.go); }
     });
-    $('btn-play').addEventListener('click', () => { Sound.init(); Sound.resume(); Sound.play('click'); startRun(); });
+    const begin = () => { Sound.init(); Sound.resume(); Sound.play('click'); startRun(); };
+    $('btn-play').addEventListener('click', () => {
+      const go = () => { if (!Save.prologue) { Save.prologue = true; persist(); showPrologue(begin); } else begin(); };
+      if (Save.run) confirmBox(T('new_run_q'), T('new_run_t'), go); else go();
+    });
+    $('btn-continue').addEventListener('click', () => { Sound.init(); Sound.resume(); Sound.play('click'); continueRun(); });
+    $('btn-descend').addEventListener('click', () => { Sound.play('click'); const f = prologueThen; prologueThen = null; if (f) f(); else show('chronicle'); });
+    $('btn-read-prologue').addEventListener('click', () => { Sound.play('click'); showPrologue(null); });
     $('btn-resume').addEventListener('click', resume);
+    $('btn-gear').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('gear'); });
+    $('btn-gear-back').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('pause'); });
     $('btn-p-settings').addEventListener('click', () => { settingsBack = 'pause'; Sound.play('click'); show('settings'); });
-    $('btn-giveup').addEventListener('click', () => confirmBox('Завершити забіг?', 'Ти отримаєш душі, зібрані до цього моменту.', () => { hideAll(); finishRun(true); }));
+    $('btn-giveup').addEventListener('click', () => confirmBox(T('giveup_q'), T('giveup_t'), () => { hideAll(); finishRun(true); }));
     $('btn-reroll').addEventListener('click', reroll);
     $('btn-again').addEventListener('click', () => { Sound.play('click'); startRun(); });
-    $('btn-d-altar').addEventListener('click', () => { Sound.play('click'); backToMenu(); show('altar'); });
+    $('btn-d-tree').addEventListener('click', () => { Sound.play('click'); backToMenu(); show('tree'); });
     $('btn-d-menu').addEventListener('click', () => { Sound.play('click'); backToMenu(); });
   }
 
-  function backToMenu() {
-    leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu');
-  }
+  function backToMenu() { leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu'); }
+
+  // Перемалювати поточний екран після зміни мови
+  function refresh() { if (current) show(current); if (G.state === 'play' || G.state === 'pause') updateHud(); }
 
   // Кнопка «Назад» на Android
   function onBack() {
     if ($('confirm').classList.contains('on')) { $('confirm').classList.remove('on'); return true; }
     if (G.state === 'play') { pause(); return true; }
-    if (G.state === 'pause') { if (current === 'settings') { show('pause'); renderPause(); } else resume(); return true; }
+    if (G.state === 'pause') {
+      if (current === 'gear' && itemSel) { itemSel = null; renderGear(); }
+      else if (current === 'settings' || current === 'gear') show('pause');
+      else resume();
+      return true;
+    }
     if (G.state === 'choice') return true;
     if (G.state === 'dead') { backToMenu(); return true; }
-    if (G.state === 'menu' && current && current !== 'menu') { show('menu'); return true; }
+    if (G.state === 'menu' && current === 'tree' && treeSel) { treeSel = null; renderTree(); return true; }
+    if (G.state === 'menu' && current && current !== 'menu') { show(current === 'prologue' && !prologueThen ? 'chronicle' : 'menu'); return true; }
     return false;
   }
 
   function init() { bindSettings(); bindInput(); bindButtons(); layoutJoystick(); }
 
-  return { init, show, hideAll, enterGame, leaveGame, pause, resume, openChoice, showDeath, updateHud, setBoss, setAction, drawMinimap, hurtFlash, toast, clearToasts, floorBanner, onBack, backToMenu, renderPause };
+  return { init, show, hideAll, enterGame, leaveGame, pause, resume, openChoice, showDeath, updateHud, setBoss, setAction, drawMinimap,
+    hurtFlash, toast, clearToasts, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
 })();

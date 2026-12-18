@@ -4,10 +4,12 @@
   cv = document.getElementById('cv');
   ctx = cv.getContext('2d', { alpha: false });
   loadSave();
+  setLang(Save.settings.lang || detectLang());
   buildSprites();
   resize();
   addEventListener('resize', resize);
   UI.init();
+  applyI18n();
   setupMenuScene();
   G.state = 'menu';
   UI.show('menu');
@@ -18,11 +20,11 @@
   addEventListener('pointerdown', unlock, { once: true });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (G.state === 'play') UI.pause(); Sound.stopMusic(); persist(); }
+    if (document.hidden) { if (G.state === 'play') UI.pause(); saveRun(); Sound.stopMusic(); persist(); }
     else if (G.state !== 'boot') { Sound.resume(); Sound.music(M && M.boss && G.state !== 'menu' ? 'boss' : 'calm'); }
   });
   window.onAndroidBack = () => UI.onBack();
-  window.onAndroidPause = () => { if (G.state === 'play') UI.pause(); persist(); Sound.suspend(); };
+  window.onAndroidPause = () => { if (G.state === 'play') UI.pause(); saveRun(); persist(); Sound.suspend(); };
   window.onAndroidResume = () => { Sound.resume(); };
   addEventListener('contextmenu', e => e.preventDefault());
 
