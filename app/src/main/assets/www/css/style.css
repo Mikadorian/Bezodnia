@@ -334,3 +334,9 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 @keyframes subIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 #btn-skip { position: absolute; top: calc(12px + var(--sat)); right: 12px; min-height: 44px; padding: 8px 16px; border-radius: 12px; background: rgba(20,12,30,.7);
   border: 1px solid #4a3a6a; color: #c9b8ff; font-weight: 700; font-size: 15px; }
+
+/* ---------- заставка студії ---------- */
+#splash { position: fixed; inset: 0; z-index: 80; background: #030300; overflow: hidden; display: grid; place-items: center; transition: opacity .6s; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splash video { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100vw; height: 100vh; object-fit: contain; }
+@media (orientation: portrait) { #splash video { width: 180vw; max-width: none; height: auto; } }

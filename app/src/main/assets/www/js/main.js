@@ -16,6 +16,23 @@
   UI.show('menu');
   requestAnimationFrame(frame);
 
+  // заставка студії при запуску
+  (function splash() {
+    const box = document.getElementById('splash'), v = document.getElementById('splash-v');
+    let closed = false;
+    const close = () => {
+      if (closed) return; closed = true;
+      box.classList.add('out'); setTimeout(() => { box.remove(); }, 600);
+      try { v.pause(); } catch (e) { }
+    };
+    v.volume = Math.min(1, Save.settings.sfx + 0.2);
+    v.addEventListener('ended', close); v.addEventListener('error', close);
+    box.addEventListener('pointerdown', close);
+    const p = v.play();
+    if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(close); });
+    setTimeout(close, 8000);
+  })();
+
   // звук стартує після першого дотику (вимога браузерів)
   const unlock = () => { Sound.init(); Sound.resume(); Sound.music(G.state === 'play' && M && M.boss ? 'boss' : 'calm'); };
   addEventListener('pointerdown', unlock, { once: true });
