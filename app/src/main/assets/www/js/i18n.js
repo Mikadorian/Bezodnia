@@ -18,7 +18,7 @@ const STR = {
     r_items: 'Предметів знайдено', r_scrolls: 'Сувоїв зібрано', r_souls: 'Душ зібрано', r_time: 'Час у безодні', never_descended: 'Ще не спускався',
     g_lang: 'Мова', language: 'Мова', g_sound: 'Звук', music: 'Музика', sfx: 'Ефекти', g_game: 'Гра', vibration: 'Вібрація', shake: 'Тремтіння екрана',
     dmg_numbers: 'Цифри урону', joystick: 'Джойстик', joy_float: 'Плаваючий', joy_fixed: 'Фіксований', g_graphics: 'Графіка', lighting: 'Освітлення',
-    light_high: 'Динамічне', light_low: 'Просте', show_fps: 'Показувати FPS', g_progress: 'Прогрес', reset: 'Скинути прогрес', version: 'Безодня · версія 1.2',
+    light_high: 'Динамічне', light_low: 'Просте', show_fps: 'Показувати FPS', g_progress: 'Прогрес', reset: 'Скинути прогрес', version: 'Безодня · версія 1.3',
     reset_q: 'Скинути весь прогрес?', reset_t: 'Душі, герої, дерево навичок, сувої і рекорди буде видалено. Налаштування залишаться.', reset_done: 'Прогрес скинуто',
     pause: 'Пауза', gear: 'Спорядження', skills: 'Навички забігу', resume: 'Продовжити', give_up: 'Завершити', autosave: 'Забіг зберігається на початку кожного поверху і при паузі.',
     pause_info: 'Поверх <b>{0}</b> · Рівень <b>{1}</b> · {2} · <b>{3}</b> вбивств', new_n: 'нових: {0}', no_skills: 'Навичок ще немає. Набирай досвід, щоб їх отримати.',
@@ -38,6 +38,7 @@ const STR = {
     shrine_btn: 'Вівтар · {0} монет', shrine_title: 'Дар вівтаря', shrine_left: ' · ще {0}', chest_title: 'Знахідка у скрині', boss_chest: 'Скарб боса',
     level_title: 'Новий рівень · {0}', souls_plus: '+{0} душ', item_found: 'Знайдено: {0}', bag_full: 'Сумка повна · розібрано на {0} монет',
     scroll_found: 'Сувій: {0} · читай у Хроніці',
+    skip: 'Пропустити ›', watch_intro: 'Переглянути вступ',
     achievements: 'Досягнення', ach_unlocked: 'Досягнення відкрито', victory_title: 'Дно Безодні', go_deeper: 'Спуститися ще глибше', end_run: 'Завершити забіг (+200 душ)',
   },
   en: {
@@ -53,7 +54,7 @@ const STR = {
     r_items: 'Items found', r_scrolls: 'Scrolls collected', r_souls: 'Souls gathered', r_time: 'Time in the Abyss', never_descended: 'Never descended',
     g_lang: 'Language', language: 'Language', g_sound: 'Sound', music: 'Music', sfx: 'Effects', g_game: 'Gameplay', vibration: 'Vibration', shake: 'Screen shake',
     dmg_numbers: 'Damage numbers', joystick: 'Joystick', joy_float: 'Floating', joy_fixed: 'Fixed', g_graphics: 'Graphics', lighting: 'Lighting',
-    light_high: 'Dynamic', light_low: 'Simple', show_fps: 'Show FPS', g_progress: 'Progress', reset: 'Reset progress', version: 'Bezodnia · version 1.2',
+    light_high: 'Dynamic', light_low: 'Simple', show_fps: 'Show FPS', g_progress: 'Progress', reset: 'Reset progress', version: 'Bezodnia · version 1.3',
     reset_q: 'Reset all progress?', reset_t: 'Souls, heroes, the skill tree, scrolls and records will be deleted. Settings stay.', reset_done: 'Progress reset',
     pause: 'Paused', gear: 'Equipment', skills: 'Run skills', resume: 'Resume', give_up: 'End run', autosave: 'Your run is saved at the start of every floor and when paused.',
     pause_info: 'Floor <b>{0}</b> · Level <b>{1}</b> · {2} · <b>{3}</b> kills', new_n: '{0} new', no_skills: 'No skills yet. Gain experience to earn them.',
@@ -73,6 +74,7 @@ const STR = {
     shrine_btn: 'Altar · {0} coins', shrine_title: 'Altar\'s gift', shrine_left: ' · {0} left', chest_title: 'Found in a chest', boss_chest: 'Boss treasure',
     level_title: 'Level up · {0}', souls_plus: '+{0} souls', item_found: 'Found: {0}', bag_full: 'Bag full · salvaged for {0} coins',
     scroll_found: 'Scroll: {0} · read it in the Chronicle',
+    skip: 'Skip ›', watch_intro: 'Watch the intro',
     achievements: 'Achievements', ach_unlocked: 'Achievement unlocked', victory_title: 'The Bottom of the Abyss', go_deeper: 'Descend even deeper', end_run: 'End the run (+200 souls)',
   },
 };

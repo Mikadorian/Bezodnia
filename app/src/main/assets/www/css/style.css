@@ -323,3 +323,14 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 #scr-victory { background: radial-gradient(ellipse at 50% 30%, rgba(90,40,140,.55), rgba(6,3,12,.97) 70%); }
 #victory-text p { font-family: Georgia, serif; font-size: 18px; line-height: 1.6; margin: 0 0 14px; color: #ece2fa; opacity: 0; animation: fadeUp 1s forwards; }
 #scr-victory h2 { color: #ffe08a; text-shadow: 0 0 24px rgba(255,200,80,.6); }
+
+/* ---------- вступний ролик ---------- */
+#intro { position: fixed; inset: 0; z-index: 60; background: #000; display: none; }
+#intro.on { display: block; }
+#intro-cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#intro-sub { position: absolute; left: 6%; right: 6%; bottom: calc(10% + var(--sab)); text-align: center; font-family: Georgia, serif; font-size: clamp(17px, 4.6vw, 24px); line-height: 1.45;
+  color: #f2eaff; text-shadow: 0 2px 4px #000, 0 0 18px rgba(120,60,200,.6); opacity: 0; }
+#intro-sub.in { animation: subIn .9s forwards; }
+@keyframes subIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+#btn-skip { position: absolute; top: calc(12px + var(--sat)); right: 12px; min-height: 44px; padding: 8px 16px; border-radius: 12px; background: rgba(20,12,30,.7);
+  border: 1px solid #4a3a6a; color: #c9b8ff; font-weight: 700; font-size: 15px; }

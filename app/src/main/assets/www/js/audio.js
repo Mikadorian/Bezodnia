@@ -68,6 +68,7 @@ const Sound = (() => {
     death: () => [392, 330, 262, 196, 131].forEach((f, i) => tone(f, f * 0.7, 0.4, 'sawtooth', 0.12, i * 0.16)),
     shield: () => tone(300, 900, 0.2, 'sine', 0.15),
     zap: () => noise(0.12, 0.2, 4000, 'highpass'),
+    bell: () => { [[196, 0.32, 4], [392, 0.18, 3], [541, 0.12, 2.5], [735, 0.08, 2], [1058, 0.05, 1.5]].forEach(([f, v, t]) => tone(f, f * 0.995, t, 'sine', v)); noise(0.08, 0.15, 2500, 'bandpass'); },
   };
 
   function play(name, arg) {
@@ -82,6 +83,7 @@ const Sound = (() => {
   const SCALES = {
     calm: [110, 130.81, 146.83, 164.81, 196, 220, 261.63, 293.66, 329.63],
     boss: [110, 116.54, 138.59, 146.83, 164.81, 174.61, 220, 233.08, 277.18],
+    intro: [110, 130.81, 146.83, 164.81, 196, 220, 261.63, 293.66, 329.63],
   };
   function startDrone() {
     stopDrone();
@@ -102,7 +104,7 @@ const Sound = (() => {
   }
   function schedule() {
     if (!ac) return;
-    const sc = SCALES[mode], beat = mode === 'boss' ? 0.22 : 0.5;
+    const sc = SCALES[mode] || SCALES.calm, beat = mode === 'boss' ? 0.22 : mode === 'intro' ? 0.75 : 0.5;
     while (nextNote < ac.currentTime + 0.3) {
       const t = nextNote - ac.currentTime;
       if (mode === 'boss') {

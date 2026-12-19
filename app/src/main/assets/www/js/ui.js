@@ -462,12 +462,14 @@ const UI = (() => {
     });
     const begin = () => { Sound.init(); Sound.resume(); Sound.play('click'); startRun(); };
     $('btn-play').addEventListener('click', () => {
-      const go = () => { if (!Save.prologue) { Save.prologue = true; persist(); showPrologue(begin); } else begin(); };
+      const go = () => { if (!Save.prologue) { Save.prologue = true; persist(); Intro.play(() => begin()); } else begin(); };
       if (Save.run) confirmBox(T('new_run_q'), T('new_run_t'), go); else go();
     });
     $('btn-continue').addEventListener('click', () => { Sound.init(); Sound.resume(); Sound.play('click'); continueRun(); });
     $('btn-descend').addEventListener('click', () => { Sound.play('click'); const f = prologueThen; prologueThen = null; if (f) f(); else show('chronicle'); });
     $('btn-read-prologue').addEventListener('click', () => { Sound.play('click'); showPrologue(null); });
+    $('btn-watch-intro').addEventListener('click', () => { Sound.play('click'); Intro.play(() => show('chronicle')); });
+    $('btn-skip').addEventListener('click', () => Intro.stop(true));
     $('btn-resume').addEventListener('click', resume);
     $('btn-gear').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('gear'); });
     $('btn-gear-back').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('pause'); });
@@ -488,6 +490,7 @@ const UI = (() => {
 
   // Кнопка «Назад» на Android
   function onBack() {
+    if (Intro.playing) { Intro.stop(true); return true; }
     if ($('confirm').classList.contains('on')) { $('confirm').classList.remove('on'); return true; }
     if (G.state === 'play') { pause(); return true; }
     if (G.state === 'pause') {
