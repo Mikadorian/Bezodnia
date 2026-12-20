@@ -1,7 +1,7 @@
 'use strict';
 // ===== Генерація поверхів: 10 локацій, кілька генераторів форми, небезпечні тайли =====
 const MW = 64, MH = 64, TILE = 32, TP = 16; // TP: пікселів текстури на клітинку
-// 0 стіна, 1 підлога, 2 вода/пісок, 3 лава, 4 прірва
+// 0 стіна, 1 підлога, 2 вода/пісок, 3 лава, 4 прірва, 5 тріснута стіна (таємний прохід)
 const passable = v => v === 1 || v === 2 || v === 3;
 
 const rndi = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
@@ -214,6 +214,7 @@ function genMap(floor, boss, opts = {}) {
   const m = { t: g.t, rooms: g.rooms, floor, boss, biome: B, theme: B, start: { x: g.start.x, y: g.start.y } };
   if (!passable(m.t[m.start.y * MW + m.start.x])) { for (let k = 0; k < MW * MH; k++) if (m.t[k] === 1) { m.start = { x: k % MW, y: (k / MW) | 0 }; break; } }
   if (!boss) addHazards(m, B);
+  if (!boss && (floor === 13 || chance(0.33))) addSecretRoom(m, floor === 13);
   const t = m.t;
   const dist = bfs(t, m.start.x, m.start.y, 9999);
   m.rooms = m.rooms.filter((r, i) => { const c = cen(r); return i === 0 || dist[c.y * MW + c.x] >= 0; });
@@ -233,9 +234,36 @@ function genMap(floor, boss, opts = {}) {
     if (free.length && (floor % 10 === 9 || chance(0.5))) { const p = floorIn(m.rooms[free.pop()]); if (p) m.shrine = { ...p, used: false }; }
     if (opts.scroll) { const p = floorIn(m.rooms[free.length ? free.pop() : 0]); if (p) m.scroll = { ...p, taken: false }; }
   }
+  if (m.secret) {
+    const sc = m.secret, c = tileC(sc.cx, sc.cy);
+    m.chests.push({ x: c.x, y: c.y + (sc.dev ? 10 : 0), open: false, secret: true });
+    if (sc.dev) m.sign = { x: c.x, y: c.y - TILE * 1.6, read: false };
+    else if (opts.secretScroll) m.secretScroll = { ...tileC(sc.cx + 1, sc.cy - 1), taken: false };
+    m.lights.push({ x: c.x, y: c.y - TILE * 2, k: 'candle', ph: 1 });
+  }
   placeLights(m, B);
   renderMap(m);
   return m;
+}
+
+// Таємна кімната: 5×5 у товщі стіни, вхід — тріснута стіна
+function addSecretRoom(m, dev) {
+  const t = m.t;
+  for (let k = 0; k < 400; k++) {
+    const i = rndi(2, MW - 3), j = rndi(2, MH - 3);
+    if (t[j * MW + i] !== 1) continue;
+    const [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]][rndi(0, 3)];
+    const cx = i + dx * 4, cy = j + dy * 4;
+    if (cx < 4 || cy < 4 || cx > MW - 5 || cy > MH - 5) continue;
+    let ok = true;
+    for (let y = cy - 3; y <= cy + 3 && ok; y++) for (let x = cx - 3; x <= cx + 3; x++) if (t[y * MW + x] !== 0) { ok = false; break; }
+    if (!ok) continue;
+    for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) t[y * MW + x] = 1;
+    t[(j + dy) * MW + i + dx] = 5;
+    m.secret = { cx, cy, ex: i + dx, ey: j + dy, dev };
+    return true;
+  }
+  return false;
 }
 
 function placeLights(m, B) {
@@ -264,7 +292,7 @@ function renderMap(m) {
   const g = c.getContext('2d'), B = m.biome, t = m.t, F = B.floor, Wl = B.wall;
   g.fillStyle = '#060409'; g.fillRect(0, 0, c.width, c.height);
   const T = (i, j) => (i >= 0 && j >= 0 && i < MW && j < MH ? t[j * MW + i] : 0);
-  const open = (i, j) => T(i, j) !== 0;
+  const open = (i, j) => T(i, j) !== 0 && T(i, j) !== 5;
   const px = (x, y, col, w = 1, h = 1) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
   const H = (i, j, k) => hash(i, j, k + m.floor * 7);
   for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
@@ -273,7 +301,7 @@ function renderMap(m) {
     if (v === 2) drawWater(px, g, X, Y, i, j, B, H, T);
     else if (v === 3) drawLava(px, g, X, Y, i, j, H, T);
     else if (v === 4) drawChasm(px, g, X, Y, i, j, B, H, T);
-    else if (v === 0) {
+    else if (v === 0 || v === 5) {
       if (Wl.k === 'tree') drawTree(px, g, X, Y, i, j, Wl, H, T);
       else if (open(i, j + 1) && T(i, j + 1) !== 4) drawWallFace(px, g, X, Y, i, j, Wl, H, B);
       else {
@@ -285,6 +313,12 @@ function renderMap(m) {
           if (Wl.k === 'void' && H(i, j, 5) > 0.7) px(X + 6, Y + 6, B.floor.acc + '80', 2, 2);
         }
       }
+    }
+    if (v === 5) { // тріщини
+      g.fillStyle = 'rgba(0,0,0,0.75)';
+      let x = X + 4, y = Y + 2; for (let q = 0; q < 11; q++) { g.fillRect(x, y, 1, 1); x += H(i, q, 1) > 0.5 ? 1 : -1; y += 1; x = Math.max(X + 1, Math.min(X + 14, x)); }
+      x = X + 11; y = Y + 4; for (let q = 0; q < 8; q++) { g.fillRect(x, y, 1, 1); x += H(q, j, 2) > 0.4 ? -1 : 0; y++; }
+      px(X + 7, Y + 9, 'rgba(255,255,255,0.18)', 2, 1); px(X + 3, Y + 12, 'rgba(255,255,255,0.12)', 1, 1);
     }
     // тінь під стіною
     if (passable(v) && T(i, j - 1) === 0 && Wl.k !== 'tree') { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(X, Y, TP, 3); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(X, Y + 3, TP, 3); }

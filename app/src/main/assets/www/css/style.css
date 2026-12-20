@@ -340,3 +340,11 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 #splash.out { opacity: 0; pointer-events: none; }
 #splash video { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100vw; height: 100vh; object-fit: contain; }
 @media (orientation: portrait) { #splash video { width: 180vw; max-width: none; height: auto; } }
+
+/* ---------- пасхалки ---------- */
+#scr-menu h1 { cursor: pointer; }
+#scr-menu h1.ring { animation: ring .5s ease-out; }
+@keyframes ring { 0% { transform: rotate(0); } 25% { transform: rotate(-3deg) scale(1.03); } 60% { transform: rotate(2deg); } 100% { transform: none; } }
+.ach.secret { opacity: .7; border-style: dashed; }
+.scroll.secret { border-color: #b8902a; box-shadow: 0 0 18px rgba(255,200,80,.15); }
+.scroll.secret .num { background: #8a6a20; }

@@ -77,6 +77,8 @@ const ENEMIES = {
   book:     { name: ['Живий фоліант', 'Living Tome'], spr: 'book', hp: 26, dmg: 9, spd: 80, r: 11, xp: 3, fly: true, col: '#e8dcc0',
               ranged: { cd: 2, spd: 220, keep: 200, spread: 2, color: '#ffe0a0' } },
   shadow:   { name: ['Тінь', 'Shade'], spr: 'shadow', hp: 28, dmg: 11, spd: 112, r: 12, xp: 3, phase: true, col: '#5a2a6a' },
+  goldrat:  { name: ['Золотий щур', 'Golden Rat'], spr: 'goldrat', hp: 40, dmg: 0, spd: 175, r: 10, xp: 10, flee: true, glow: '#ffd23f', col: '#ffd23f' },
+  mimic:    { name: ['Мімік', 'Mimic'], spr: 'mimic', hp: 90, dmg: 16, spd: 95, r: 14, xp: 10, col: '#8a5a2a' },
   eye:      { name: ['Око Безодні', 'Abyssal Eye'], spr: 'eye', hp: 54, dmg: 12, spd: 48, r: 14, xp: 5, fly: true, col: '#c06aff',
               ranged: { cd: 3.2, spd: 170, keep: 220, radial: 8, color: '#d890ff' } },
 };
@@ -119,6 +121,15 @@ const ACH = [
   { id: 'frenzy', r: 30, n: ['Шал', 'Frenzy'], d: ['Зроби серію з 50 вбивств', 'Reach a 50-kill streak'], goal: null },
   { id: 'untouched', r: 60, n: ['Недоторканий', 'Untouchable'], d: ['Переможи боса, не отримавши жодного удару', 'Defeat a boss without taking a hit'], goal: null },
   { id: 'swift', r: 50, n: ['Стрімкий спуск', 'Swift Descent'], d: ['Досягни 10-го поверху менш ніж за 8 хвилин', 'Reach floor 10 in under 8 minutes'], goal: null },
+  // таємні: приховані, доки не відкриті
+  { id: 'secret_room', secret: true, r: 25, n: ['За стіною', 'Behind the Wall'], d: ['Знайди таємну кімнату', 'Find a secret room'], goal: null },
+  { id: 'creator', secret: true, r: 77, n: ['Слід творця', 'The Maker\'s Mark'], d: ['Знайди кімнату розробника на 13-му поверсі', 'Find the developer\'s room on floor 13'], goal: null },
+  { id: 'gold_rat', secret: true, r: 40, n: ['Золота лихоманка', 'Gold Fever'], d: ['Злови золотого щура', 'Catch the golden rat'], goal: null },
+  { id: 'mimic', secret: true, r: 20, n: ['Не все те скриня', 'Not Every Chest'], d: ['Натрапити на міміка', 'Run into a mimic'], goal: null },
+  { id: 'patience', secret: true, r: 30, n: ['Терпіння', 'Patience'], d: ['Постій на місці, і хтось заговорить із тобою', 'Stand still, and someone will speak to you'], goal: null },
+  { id: 'seven_bells', secret: true, r: 77, n: ['Сім дзвонів', 'Seven Bells'], d: ['Подзвони в назву гри сім разів', 'Ring the game\'s title seven times'], goal: null },
+  { id: 'party', secret: true, r: 18, n: ['Свято в Безодні', 'A Party in the Abyss'], d: ['Зіграй у день народження творця гри', 'Play on the game creator\'s birthday'], goal: null },
+  { id: 'true_end', secret: true, r: 200, n: ['Уся правда', 'The Whole Truth'], d: ['Знайди всі таємні сувої і пройди 100-й поверх', 'Find every hidden scroll and clear floor 100'], goal: null },
 ];
 
 // ===== Дерево навичок (постійна прокачка за душі) =====
@@ -158,7 +169,7 @@ const nodeUnlocked = n => !n.req || n.req.some(r => (Save.meta[r] || 0) > 0);
 const SAVE_KEY = 'bezodnia_save_v1';
 const DEFAULT_SETTINGS = { music: 0.5, sfx: 0.8, vibration: true, shake: true, dmgNumbers: true, lighting: 'high', joystick: 'float', fps: false, lang: null };
 const DEFAULT_STATS = { runs: 0, kills: 0, bestFloor: 0, bosses: 0, totalSouls: 0, bestLevel: 0, playTime: 0, items: 0, legends: 0, wins: 0 };
-const freshSave = settings => ({ souls: 0, meta: {}, heroes: { wanderer: true }, hero: 'wanderer', stats: { ...DEFAULT_STATS }, settings, tutorial: false, prologue: false, lore: 0, run: null, ach: {}, biomes: {} });
+const freshSave = settings => ({ souls: 0, meta: {}, heroes: { wanderer: true }, hero: 'wanderer', stats: { ...DEFAULT_STATS }, settings, tutorial: false, prologue: false, lore: 0, run: null, ach: {}, biomes: {}, secretLore: 0 });
 let Save = freshSave({ ...DEFAULT_SETTINGS });
 
 function loadSave() {

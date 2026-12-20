@@ -104,7 +104,11 @@ const UI = (() => {
     $('lore-count').textContent = Save.lore + ' / ' + LORE.scrolls.length;
     $('scroll-list').innerHTML = LORE.scrolls.map((sc, i) => i < Save.lore
       ? `<details class="scroll"><summary><span class="num">${i + 1}</span>${esc(L(sc.t))}</summary><p>${esc(L(sc.x))}</p></details>`
-      : `<div class="scroll locked"><span class="num">${i + 1}</span>${esc(T('scroll_locked'))}</div>`).join('');
+      : `<div class="scroll locked"><span class="num">${i + 1}</span>${esc(T('scroll_locked'))}</div>`).join('')
+      + `<div class="group">${esc(T('hidden_scrolls'))}</div>`
+      + LORE.secrets.map((sc, i) => i < (Save.secretLore || 0)
+        ? `<details class="scroll secret"><summary><span class="num">✦</span>${esc(L(sc.t))}</summary><p>${esc(L(sc.x))}</p></details>`
+        : `<div class="scroll locked"><span class="num">?</span>${esc(T('hidden_scroll_locked'))}</div>`).join('');
   }
   function showPrologue(then) {
     prologueThen = then;
@@ -150,6 +154,11 @@ const UI = (() => {
     $('btn-set-back').addEventListener('click', () => { Sound.play('click'); show(settingsBack === 'pause' ? 'pause' : 'menu'); });
   }
 
+  function note(title, text) {
+    $('cf-title').textContent = title; $('cf-text').textContent = text;
+    $('cf-no').style.display = 'none'; $('cf-yes').textContent = 'OK'; $('confirm').classList.add('on');
+    $('cf-yes').onclick = () => { $('confirm').classList.remove('on'); $('cf-no').style.display = ''; $('cf-yes').textContent = T('yes'); Sound.play('click'); };
+  }
   function confirmBox(title, text, onYes) {
     $('cf-title').textContent = title; $('cf-text').textContent = text;
     $('confirm').classList.add('on');
@@ -370,13 +379,15 @@ const UI = (() => {
     $('ach-count').textContent = done + ' / ' + ACH.length;
     $('ach-list').innerHTML = ACH.map(a => {
       const ok = !!Save.ach[a.id]; let prog = '';
+      if (a.secret && !ok) return `<div class="ach secret"><span class="trophy">?</span><div><b>${esc(T('secret_ach'))}</b><p>${esc(T('secret_desc'))}</p></div><em>+? <span class="soul-i"></span></em></div>`;
       if (!ok && a.goal) { const [v, g] = a.goal(); prog = `<div class="prog"><i style="width:${Math.min(100, v / g * 100)}%"></i></div><small>${Math.min(v, g)} / ${g}</small>`; }
       return `<div class="ach${ok ? ' ok' : ''}"><span class="trophy">${ok ? '★' : '☆'}</span><div><b>${esc(L(a.n))}</b><p>${esc(L(a.d))}</p>${prog}</div><em>+${a.r} <span class="soul-i"></span></em></div>`;
     }).join('');
   }
   function showVictory() {
     leaveGame();
-    $('victory-text').innerHTML = LORE.ending.map((p, i) => `<p style="animation-delay:${0.3 + i * 1.1}s">${esc(L(p))}</p>`).join('');
+    const lines = (Save.secretLore || 0) >= LORE.secrets.length ? [...LORE.ending, ...LORE.trueEnding] : LORE.ending;
+    $('victory-text').innerHTML = lines.map((p, i) => `<p style="animation-delay:${0.3 + i * 1.1}s">${esc(L(p))}</p>`).join('');
     show('victory');
   }
 
@@ -440,14 +451,14 @@ const UI = (() => {
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
 
     $('btn-dash').addEventListener('pointerdown', e => { e.preventDefault(); input.dash = true; });
-    $('btn-act').addEventListener('pointerdown', e => { e.preventDefault(); useShrine(); });
+    $('btn-act').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
     $('btn-pause').addEventListener('click', pause);
     $('btn-bag').addEventListener('click', () => { pause(); itemSel = null; show('gear'); });
 
     addEventListener('keydown', e => {
       input.keys[e.code] = true;
       if (e.code === 'Space' || e.code === 'ShiftLeft') input.dash = true;
-      if (e.code === 'KeyE') useShrine();
+      if (e.code === 'KeyE') doAction();
       if (e.code === 'KeyI' && G.state === 'play') { pause(); show('gear'); }
       if (e.code === 'Escape') { if (G.state === 'play') pause(); else if (G.state === 'pause') resume(); }
     });
@@ -506,8 +517,23 @@ const UI = (() => {
     return false;
   }
 
-  function init() { bindSettings(); bindInput(); bindButtons(); layoutJoystick(); }
+  let bellTaps = 0, bellT = 0;
+  function bindTitle() {
+    const h = document.querySelector('#scr-menu h1');
+    h.addEventListener('click', () => {
+      Sound.init(); Sound.resume();
+      const now = performance.now(); if (now - bellT > 1500) bellTaps = 0; bellT = now; bellTaps++;
+      Sound.play('bell'); vibrate(20);
+      h.classList.remove('ring'); void h.offsetWidth; h.classList.add('ring');
+      if (bellTaps === 7) {
+        bellTaps = 0;
+        if (!Save.ach.seven_bells) { unlockAch('seven_bells'); renderMenu(); }
+        toast(T('seven_bells_msg'), '#ffd27a', 3600);
+      }
+    });
+  }
+  function init() { bindSettings(); bindInput(); bindButtons(); bindTitle(); layoutJoystick(); }
 
   return { init, show, hideAll, enterGame, leaveGame, pause, resume, openChoice, showDeath, updateHud, setBoss, setAction, drawMinimap,
-    hurtFlash, toast, clearToasts, achToast, showVictory, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
+    hurtFlash, toast, clearToasts, achToast, showVictory, note, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
 })();

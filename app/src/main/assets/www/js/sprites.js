@@ -53,12 +53,17 @@ const SPRITE_ART = {
   chest: { full: [
     '.bbbbbbbb.', 'bwwwwwwwwb', 'bwWwwwwwwb', 'bbbbbbbbbb', 'bwwwyywwwb', 'bwwwyywwwb', 'bwwwwwwwwb', 'bbbbbbbbbb',
   ] },
+  mimic: { full: [
+    '.bbbbbbbb.', 'bwwwwwwwwb', 'btktktktkb', 'bkkRRRRkkb', 'bkRRRRRRkb', 'btktktktkb', 'bwwwyywwwb', 'bbbbbbbbbb',
+  ] },
   chestOpen: { full: [
     'bbbbbbbbbb', 'b........b', 'bbbbbbbbbb', 'bkkkkkkkkb', 'bwwwyywwwb', 'bwwwyywwwb', 'bwwwwwwwwb', 'bbbbbbbbbb',
   ] },
 };
 
 const PALETTES = {
+  goldrat:  ['rat', { f: '#e8b830', p: '#fff0a0', R: '#ffffff', t: '#c08a10' }],
+  mimic:    ['mimic', { b: '#2e1c0c', w: '#8a5a2a', y: '#ffd23f', t: '#f0ece0', k: '#1a0606', R: '#c0303a' }],
   bat:      ['bat', { w: '#3a2a4a', b: '#5a4a6a', R: '#ff3040' }],
   icebat:   ['bat', { w: '#3a5a7a', b: '#7ab0d8', R: '#e8fbff' }],
   spider:   ['spider', { l: '#2a2030', b: '#3a2a3a', R: '#ff3a3a' }],

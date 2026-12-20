@@ -20,12 +20,12 @@ const d2 = (ax, ay, bx, by) => (ax - bx) ** 2 + (ay - by) ** 2;
 function solidAt(x, y) {
   const i = Math.floor(x / TILE), j = Math.floor(y / TILE);
   if (i < 0 || j < 0 || i >= MW || j >= MH) return true;
-  const v = M.t[j * MW + i]; return v === 0 || v === 4;
+  const v = M.t[j * MW + i]; return v === 0 || v === 4 || v === 5;
 }
 function wallAt(x, y) {
   const i = Math.floor(x / TILE), j = Math.floor(y / TILE);
   if (i < 0 || j < 0 || i >= MW || j >= MH) return true;
-  return M.t[j * MW + i] === 0;
+  const v = M.t[j * MW + i]; return v === 0 || v === 5;
 }
 function tileAt(x, y) {
   const i = Math.floor(x / TILE), j = Math.floor(y / TILE);
@@ -93,12 +93,19 @@ function newPlayer(heroId) {
 
 const xpNeed = lv => Math.floor(5 + lv * 5 + lv * lv * 0.6);
 
+function holidayFlags() {
+  const d = new Date(), m = d.getMonth(), day = d.getDate();
+  G.party = m === 11 && day === 18;
+  G.snow = (m === 11 && day >= 20) || (m === 0 && day <= 7);
+}
 function startRun() {
   const heroId = Save.hero;
   P = newPlayer(heroId);
   R = { floor: 0, kills: 0, time: 0, coins: (Save.meta.gold || 0) * 15, souls: 0, dmg: 0, bosses: 0, hero: heroId, combo: 0, comboT: 0, items: 0 };
   Save.stats.runs++; persist();
   UI.clearToasts();
+  holidayFlags();
+  if (G.party) { setTimeout(() => UI.toast(T('party'), '#ffd23f', 4000), 1500); unlockAch('party'); }
   G.pendingLv = 0; G.slow = 1; G.dying = 0;
   loadFloor(1);
   G.state = 'play';
@@ -138,7 +145,7 @@ function loadFloor(n) {
   R.floor = n; R.hitFloor = false;
   const boss = isBossFloor(n);
   const scroll = !boss && Save.lore < LORE.scrolls.length && (n === 1 || Math.random() < 0.4);
-  M = genMap(n, boss, { extraChest: !!Save.meta.treasure, scroll });
+  M = genMap(n, boss, { extraChest: !!Save.meta.treasure, scroll, secretScroll: (Save.secretLore || 0) < LORE.secrets.length && Math.random() < 0.6 });
   E = []; PB = []; EB = []; PK = []; PT = []; NUM = []; FX = [];
   P.x = M.start.x; P.y = M.start.y; cam.x = P.x; cam.y = P.y; P.slowT = 0;
   explored = new Uint8Array(MW * MH); ffTile = -1;
@@ -157,6 +164,10 @@ function loadFloor(n) {
 
 function spawnEnemies(n) {
   const fauna = M.biome.fauna;
+  if (n >= 2 && Math.random() < 0.06) {
+    const room = M.rooms[1 + ((Math.random() * (M.rooms.length - 1)) | 0)];
+    if (room) { const x = (room.x + room.w / 2) * TILE, y = (room.y + room.h / 2) * TILE; if (!collides(x, y, 12)) { const g = makeEnemy('goldrat', x, y, false); g.ttl = 30; E.push(g); } }
+  }
   const elitesBonus = n % 10 === 5 ? 0.12 : 0;
   M.rooms.forEach((room, i) => {
     if (i === 0) return;
@@ -255,6 +266,14 @@ function killEnemy(e) {
   if (e.d.split) for (let i = 0; i < 2; i++) { const s = makeEnemy(e.d.split, e.x + rand(-10, 10), e.y + rand(-10, 10), false); s.aggro = true; if (e.spr !== 'slime') s.spr = e.spr; E.push(s); }
   if (e.d.explode && !e.exploded) explode(e, false);
   if (e.d.cloud) sporeCloud(e.x, e.y, e.dmg);
+  if (e.type === 'goldrat') {
+    for (let i = 0; i < 14; i++) dropPickup('coin', e.x, e.y, Math.ceil(3 + R.floor * 0.5));
+    for (let i = 0; i < 3; i++) dropPickup('soul', e.x, e.y, 1);
+    dropPickup('item', e.x, e.y, randomItem(R.floor + 2, luck() + 2, 1));
+    unlockAch('gold_rat'); UI.toast(T('gold_rat_caught'), '#ffd23f', 2200);
+  }
+  if (e.type === 'mimic') { dropPickup('item', e.x, e.y, randomItem(R.floor + 2, luck() + 2, 2)); for (let i = 0; i < 6; i++) dropPickup('coin', e.x, e.y, Math.ceil(3 + R.floor * 0.5)); }
+  if (G.party) for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, sp = rand(80, 200); PT.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 60, t: 0, life: 0.9, col: ['#ff4a6a', '#ffd23f', '#5aff8a', '#5ab8ff', '#c477ff'][i % 5], size: 3 }); }
   if (e.boss) bossDefeated(e);
 }
 const luck = () => (Save.meta.luck || 0);
@@ -299,6 +318,7 @@ function hurtPlayerFn(dmg, src) {
 }
 
 function novaBlast(radius, dmg, col) {
+  if (M.secret && d2((M.secret.ex + 0.5) * TILE, (M.secret.ey + 0.5) * TILE, P.x, P.y) < radius * radius) knockWall(3);
   FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: radius, t: 0, life: 0.4, col });
   particles(P.x, P.y, col, 26, radius * 1.4, 0.4, 3, true);
   for (const e of E) {
@@ -348,6 +368,7 @@ function bossDefeated(e) {
   Sound.music('calm');
   if (R.floor === 100) {
     Save.stats.wins = (Save.stats.wins || 0) + 1; persist(); checkAch();
+    if ((Save.secretLore || 0) >= LORE.secrets.length) unlockAch('true_end');
     R.victoryAt = R.time + 3.5; M.stairsOpen = false;
   }
 }
@@ -442,6 +463,7 @@ function updatePlayer(dt) {
   }
   if (Math.abs(mx) > 0.1) P.face = mx > 0 ? 1 : -1;
   P.moving = ml > 0.1;
+  P.idleT = P.moving ? 0 : (P.idleT || 0) + dt;
   if (P.moving) {
     P.walk += dt * 10;
     P.dir = Math.abs(my) > Math.abs(mx) * 1.1 ? (my < 0 ? 'back' : 'front') : 'side';
@@ -593,6 +615,16 @@ function updateEnemies(dt) {
       }
     }
     if (e.boss) { updateBoss(e, dt, dx, dy, dist); continue; }
+    if (e.d.flee) {
+      if (!e.seen) { e.seen = true; UI.toast(T('gold_rat'), '#ffd23f', 1800); }
+      e.ttl -= dt;
+      if (e.ttl <= 0) { e.dead = true; particles(e.x, e.y, '#ffd23f', 20, 140, 0.6, 3, true); UI.toast(T('gold_rat_gone'), '#c8b070', 1800); continue; }
+      const fx = -dx / dist + Math.sin(G.t * 3 + e.bob) * 0.6, fy = -dy / dist + Math.cos(G.t * 2.3 + e.bob) * 0.6;
+      if (moveEnt(e, fx * e.spd * dt, fy * e.spd * dt)) { e.bob += 1.7; }
+      if (Math.random() < 0.3) PT.push({ x: e.x, y: e.y + 4, vx: 0, vy: -20, t: 0, life: 0.4, col: '#ffd23f', size: 2, glow: true });
+      e.face = dx > 0 ? -1 : 1;
+      continue;
+    }
     const slowM = e.slow > 0 ? 0.5 : 1;
     let mvx = 0, mvy = 0, sp = e.spd * slowM;
     const d = e.d;
@@ -645,7 +677,7 @@ function updateEnemies(dt) {
       if (d.fly && solidAt(e.x, e.y) && !wallAt(e.x, e.y)) e.overVoid = true; else e.overVoid = false;
     }
     if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1;
-    if (dist < e.r + P.r && e.hitCd <= 0 && !(d.explode)) { e.hitCd = 0.8; hurtPlayerFn(e.dmg, e); }
+    if (dist < e.r + P.r && e.hitCd <= 0 && !(d.explode) && e.dmg > 0) { e.hitCd = 0.8; hurtPlayerFn(e.dmg, e); }
   }
   // розштовхування
   for (let i = 0; i < E.length; i++) {
@@ -849,11 +881,49 @@ function updateObjects(dt) {
     if (d2(c.x, c.y, P.x, P.y) < 30 * 30) openChest(c);
   }
   if (M.scroll && !M.scroll.taken && d2(M.scroll.x, M.scroll.y, P.x, P.y) < 28 * 28) takeScroll();
-  const sh = M.shrine;
-  const nearShrine = sh && !sh.used && d2(sh.x, sh.y, P.x, P.y) < 46 * 46;
-  UI.setAction(nearShrine ? T('shrine_btn', shrineCost()) : null);
+  if (M.secretScroll && !M.secretScroll.taken && d2(M.secretScroll.x, M.secretScroll.y, P.x, P.y) < 28 * 28) takeSecretScroll();
+  // що можна зробити поруч
+  let act = null;
+  const sc = M.secret;
+  if (sc && M.t[sc.ey * MW + sc.ex] === 5 && d2((sc.ex + 0.5) * TILE, (sc.ey + 0.5) * TILE, P.x, P.y) < 50 * 50) act = { k: 'wall', txt: T('knock') };
+  else if (M.sign && d2(M.sign.x, M.sign.y, P.x, P.y) < 48 * 48) act = { k: 'sign', txt: T('read_sign') };
+  else { const sh = M.shrine; if (sh && !sh.used && d2(sh.x, sh.y, P.x, P.y) < 46 * 46) act = { k: 'shrine', txt: T('shrine_btn', shrineCost()) }; }
+  G.act = act;
+  UI.setAction(act ? act.txt : null);
+  // привид для терплячих
+  if (P.idleT > 40 && !R.ghostSeen && !E.some(e => !e.dead && e.aggro && d2(e.x, e.y, P.x, P.y) < 400 * 400)) {
+    R.ghostSeen = true;
+    FX.push({ k: 'ghost', x: P.x + 46, y: P.y - 6, t: 0, life: 7 });
+    UI.toast(L(LORE.whispers[(Math.random() * LORE.whispers.length) | 0]), '#c8dcff', 6500);
+    Sound.play('zap'); unlockAch('patience');
+  }
   if (M.stairsOpen && G.fadeDir === 0 && d2(M.stairs.x, M.stairs.y, P.x, P.y) < 20 * 20) descend();
 }
+function doAction() {
+  if (G.state !== 'play' || !G.act) return;
+  if (G.act.k === 'shrine') useShrine();
+  else if (G.act.k === 'wall') knockWall(1);
+  else if (G.act.k === 'sign') { M.sign.read = true; Sound.play('pick'); unlockAch('creator'); UI.note('Mikadorian', L(LORE.devNote)); }
+}
+function knockWall(power) {
+  const sc = M.secret; if (!sc || M.t[sc.ey * MW + sc.ex] !== 5) return;
+  const x = (sc.ex + 0.5) * TILE, y = (sc.ey + 0.5) * TILE;
+  sc.hits = (sc.hits || 0) + power;
+  particles(x, y, M.biome.wall.face, 10, 120, 0.5, 3); Sound.play('hit'); shake(4); vibrate(25);
+  if (sc.hits >= 3) {
+    M.t[sc.ey * MW + sc.ex] = 1; renderMap(M); ffTile = -1;
+    particles(x, y, '#c8b8a0', 30, 200, 0.8, 4); Sound.play('boom'); shake(10);
+    UI.toast(T('secret_found'), '#ffd27a', 2600); unlockAch('secret_room');
+  }
+}
+function takeSecretScroll() {
+  M.secretScroll.taken = true;
+  const n = Save.secretLore || 0; if (n >= LORE.secrets.length) return;
+  Save.secretLore = n + 1; persist();
+  Sound.play('level'); particles(M.secretScroll.x, M.secretScroll.y, '#ffd27a', 26, 140, 0.7, 3, true);
+  UI.toast(T('secret_scroll', L(LORE.secrets[n].t)), '#ffd27a', 3400);
+}
+
 function takeScroll() {
   M.scroll.taken = true;
   if (Save.lore >= LORE.scrolls.length) return;
@@ -879,12 +949,18 @@ function useShrine() {
 
 function openChest(c) {
   c.open = true;
+  if (!c.boss && !c.secret && R.floor >= 3 && Math.random() < 0.07) {
+    const m = makeEnemy('mimic', c.x, c.y, false); m.aggro = true; E.push(m);
+    c.gone = true; Sound.play('roar'); shake(8); vibrate(80);
+    UI.toast(T('mimic'), '#ff6a5a', 1800); unlockAch('mimic');
+    return;
+  }
   Sound.play('chest'); vibrate(25);
   particles(c.x, c.y, '#ffd23f', 24, 160, 0.6, 3, true);
   const coins = 3 + (c.boss ? 6 : 3);
   for (let i = 0; i < coins; i++) dropPickup('coin', c.x, c.y, Math.ceil(2 + R.floor * 0.8));
   if (Math.random() < 0.45 || c.boss) dropPickup('heart', c.x, c.y, 25);
-  if (Math.random() < 0.65 || c.boss) dropPickup('item', c.x, c.y, randomItem(R.floor, luck() + (c.boss ? 2 : 0), c.boss ? 1 : 0));
+  if (Math.random() < 0.65 || c.boss || c.secret) dropPickup('item', c.x, c.y, randomItem(R.floor + (c.secret ? 3 : 0), luck() + (c.boss || c.secret ? 2 : 0), c.secret ? 2 : c.boss ? 1 : 0));
   if (Math.random() < 0.25) dropPickup('buff', c.x, c.y, ['rage', 'haste', 'shield', 'bomb'][(Math.random() * 4) | 0]);
   if (c.boss || Math.random() < 0.2) {
     setTimeout(() => { if (G.state === 'play') UI.openChoice(T(c.boss ? 'boss_chest' : 'chest_title'), rollPerks(3, (c.boss ? 4 : 1) + luck() * 0.4), 2); }, 250);
@@ -1024,10 +1100,19 @@ function render() {
   // джерела світла
   for (const l of M.lights) if (vis(l.x, l.y)) drawLight(l, T);
   if (M.scroll && !M.scroll.taken && vis(M.scroll.x, M.scroll.y)) drawScroll(M.scroll, T);
+  if (M.secretScroll && !M.secretScroll.taken && vis(M.secretScroll.x, M.secretScroll.y)) { drawScroll(M.secretScroll, T); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.secretScroll.x, M.secretScroll.y, 34, 0.5 + Math.sin(T * 4) * 0.2); ctx.globalCompositeOperation = 'source-over'; }
+  if (M.sign && vis(M.sign.x, M.sign.y)) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(M.sign.x - 2, M.sign.y, 4, 14); ctx.fillStyle = '#8a6a40'; ctx.fillRect(M.sign.x - 13, M.sign.y - 10, 26, 13); ctx.fillStyle = '#f2c14e'; ctx.fillRect(M.sign.x - 9, M.sign.y - 6, 18, 1); ctx.fillRect(M.sign.x - 9, M.sign.y - 3, 12, 1); if (!M.sign.read) { ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.sign.x, M.sign.y - 4, 26, 0.4 + Math.sin(T * 3) * 0.15); ctx.globalCompositeOperation = 'source-over'; } }
+  // пил із тріснутої стіни
+  if (M.secret && M.t[M.secret.ey * MW + M.secret.ex] === 5 && Math.random() < 0.02) PT.push({ x: (M.secret.ex + Math.random()) * TILE, y: (M.secret.ey + 0.9) * TILE, vx: 0, vy: 18, t: 0, life: 0.9, col: '#a89878', size: 2 });
   // скрині
-  for (const c of M.chests) if (vis(c.x, c.y)) { shadow(c.x, c.y + 4, 14); drawSprite(c.open ? 'chestOpen' : 'chest', c.x, c.y + 6, 3); if (!c.open) drawGlow('#ffd23f', c.x, c.y - 6, 26, 0.18 + Math.sin(T * 3) * 0.06); }
+  for (const c of M.chests) if (!c.gone && vis(c.x, c.y)) { shadow(c.x, c.y + 4, 14); drawSprite(c.open ? 'chestOpen' : 'chest', c.x, c.y + 6, 3); if (!c.open) drawGlow('#ffd23f', c.x, c.y - 6, 26, 0.18 + Math.sin(T * 3) * 0.06); }
   // телеграфи
   for (const f of FX) {
+    if (f.k === 'ghost') {
+      const a = Math.min(1, f.t, f.life - f.t) * 0.7;
+      drawSprite('ghost', f.x + Math.sin(f.t * 1.5) * 6, f.y + Math.sin(f.t * 2) * 4, 3, false, true, Math.max(0, a));
+      continue;
+    }
     if (f.k === 'cloud') {
       const a = Math.min(1, (f.life - f.t) * 1.5) * 0.35;
       for (let q = 0; q < 4; q++) { ctx.globalAlpha = a; ctx.fillStyle = q & 1 ? '#7a4aa0' : '#5a8a4a'; ctx.beginPath(); ctx.arc(f.x + Math.sin(T * 1.3 + q * 2) * 18, f.y + Math.cos(T * 1.1 + q * 1.7) * 14, f.r * (0.55 + q * 0.08), 0, 7); ctx.fill(); }
@@ -1125,6 +1210,13 @@ function render() {
     const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.7);
     gr.addColorStop(0, 'rgba(160,0,20,0)'); gr.addColorStop(1, `rgba(160,0,20,${a})`);
     ctx.fillStyle = gr; ctx.fillRect(0, 0, W, H);
+  }
+  if (G.snow && Save.settings.lighting === 'high') {
+    ctx.fillStyle = 'rgba(235,240,255,0.7)';
+    for (let i = 0; i < 70; i++) {
+      const sp = 30 + (i % 4) * 14, x = ((i * 97.3 + Math.sin(T * 0.8 + i) * 18 * DPR + T * 8 * DPR) % W + W) % W, y = ((i * 53.7 * DPR + T * sp * DPR) % H);
+      const r = (1 + (i % 3)) * DPR; ctx.fillRect(x, y, r, r);
+    }
   }
   if (G.fade > 0) { ctx.fillStyle = `rgba(4,2,8,${G.fade})`; ctx.fillRect(0, 0, W, H); }
   if (Save.settings.fps) { ctx.font = `600 ${11 * DPR}px monospace`; ctx.fillStyle = '#9f9'; ctx.textAlign = 'left'; ctx.fillText(fpsShow + ' fps', 8 * DPR, H - 12 * DPR); }
@@ -1250,6 +1342,11 @@ function drawEnemy(e, T) {
   const alpha = e.d.phase ? 0.65 + Math.sin(T * 3 + e.bob) * 0.2 : 1;
   const yy = e.y + e.r * 0.9 + bob - z + (e.boss ? 0 : 0);
   drawSprite(e.spr, e.x + (e.ox || 0), yy, e.sc, e.flash > 0, e.face < 0, alpha);
+  if (G.party && !e.d.phase) {
+    const top = yy - s.h * e.sc + e.sc * 2, cx = e.x + (e.ox || 0), hc = ['#ff4a6a', '#ffd23f', '#5aff8a', '#5ab8ff'][(e.bob * 10 | 0) % 4];
+    ctx.fillStyle = hc; ctx.beginPath(); ctx.moveTo(cx - 5, top + 2); ctx.lineTo(cx, top - 10); ctx.lineTo(cx + 5, top + 2); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(cx - 1.5, top - 12, 3, 3);
+  }
   if (e.burnT > 0 && Math.random() < 0.3) PT.push({ x: e.x + rand(-6, 6), y: e.y - 6, vx: 0, vy: -40, t: 0, life: 0.4, col: '#ff8a2a', size: 3, glow: true });
   if (e.slow > 0) { ctx.globalCompositeOperation = 'lighter'; drawGlow('#6ad8ff', e.x, e.y, e.r * 1.8, 0.3); ctx.globalCompositeOperation = 'source-over'; }
   // смужка здоров'я
