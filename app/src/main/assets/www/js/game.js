@@ -156,7 +156,8 @@ function loadFloor(n) {
   Save.biomes[M.biome.id] = 1;
   if (n >= 10 && R.time < 480) unlockAch('swift');
   const bi = biomeIndex(n);
-  UI.floorBanner(n, boss ? L(bossFor(n).name) : L(M.biome.name), boss, boss ? L(LORE.bossIntro[bossIndex(n)]) : (n % 10 === 1 ? L(LORE.zones[bi]) : ''));
+  const mn = mapName(n);
+  UI.floorBanner(n, boss ? L(bossFor(n).name) : (mn ? L(mn) : L(M.biome.name)), boss, boss ? L(LORE.bossIntro[bossIndex(n)]) : (n % 10 === 1 ? L(M.biome.name) + ' · ' + L(LORE.zones[bi]) : isMiniFloor(n) ? L(miniFor(n).name) : ''));
   Sound.music(boss ? 'boss' : 'calm');
   UI.setBoss(null);
   checkAch();
@@ -507,8 +508,9 @@ function updatePlayer(dt) {
   if (P.moving) {
     P.walk += dt * 10;
     P.dir = Math.abs(my) > Math.abs(mx) * 1.1 ? (my < 0 ? 'back' : 'front') : 'side';
-    if (tile === 2 && Math.random() < 0.15) particles(P.x, P.y + 10, hz && hz.kind === 'quicksand' ? '#8a7040' : '#7ab8e0', 2, 40, 0.3, 2);
+    if (tile === 2 && Math.random() < 0.15) particles(P.x, P.y + 10, hz && hz.kind === 'blood' ? '#c01830' : hz && hz.kind === 'quicksand' ? '#8a7040' : '#7ab8e0', 2, 40, 0.3, 2);
   }
+  if (tile === 2 && hz && hz.kind === 'blood' && P.dashT <= 0) { P.bleedT = (P.bleedT || 0) + dt; if (P.bleedT > 0.8) { P.bleedT = 0; if (!G.god) { const d = P.maxHp * 0.015 + R.floor * 0.15; P.hp -= d; addNum(P.x, P.y - 20, Math.round(d), '#ff3a4a'); if (P.hp <= 0) hurtPlayerFn(0.01, null); } } }
   if (tile === 3 && P.dashT <= 0) {
     P.lavaT = (P.lavaT || 0) + dt;
     if (P.lavaT > 0.4) { P.lavaT = 0; lavaBurn(); }
@@ -1382,7 +1384,7 @@ function drawPlayer(T) {
 function enemyArt(e) {
   if (e.mini) return BOSS_ART[e.def.k];
   if (e.boss) return BOSS_ART[BOSS_ORDER[e.bi]] || BOSS_ART.lord;
-  return MOB_ART[e.type] || MOB_ART.skel;
+  return (M && M.biome.art && M.biome.art[e.type]) || MOB_ART[e.type] || MOB_ART.skel;
 }
 function drawEnemy(e, T) {
   const art = enemyArt(e), img = mobImg(art); if (!img) return;

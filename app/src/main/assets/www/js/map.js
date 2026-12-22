@@ -333,16 +333,16 @@ function renderMap(m) {
 const TPS = 2; // роздільність карти: 2 пікселі полотна на піксель текстури
 // [рядок, стовпець, вага]; tint — відтінок біома; wall — фрагмент стіни
 const TILESETS = {
-  catacombs: { f: [[0, 0, 6], [0, 1, 6], [0, 2, 6], [0, 3, 6], [5, 0, 1], [5, 1, 1], [4, 0, 1], [4, 1, 1]], tint: null, wall: [0, 4] },
-  crypts:    { f: [[1, 0, 4], [1, 1, 5], [1, 2, 5], [0, 1, 3], [0, 2, 3]], tint: ['#3a8a8a', 0.28], wall: [0, 4] },
-  fungal:    { f: [[2, 0, 6], [1, 1, 4], [0, 3, 3], [2, 3, 2]], tint: ['#2ac0b0', 0.3], wall: [1, 4] },
-  forest:    { f: [[2, 1, 4], [2, 2, 3], [2, 3, 4], [2, 0, 5], [1, 1, 3]], tint: ['#5aa040', 0.3], wall: null },
-  ice:       { f: [[0, 0, 5], [0, 1, 5], [0, 2, 5], [1, 2, 3], [1, 0, 3]], tint: ['#7ac8ff', 0.5], wall: [0, 4] },
-  temple:    { f: [[5, 0, 2], [5, 1, 2], [5, 2, 2], [5, 3, 4], [0, 0, 4], [0, 2, 4]], tint: ['#e0b060', 0.5], wall: [0, 4] },
-  mines:     { f: [[3, 3, 6], [0, 2, 5], [4, 2, 3], [3, 2, 1]], tint: ['#c070ff', 0.2], wall: [1, 4] },
-  forge:     { f: [[4, 0, 4], [4, 1, 4], [4, 2, 4], [4, 3, 2], [0, 3, 3]], tint: ['#ff5a2a', 0.38], wall: [0, 4] },
-  library:   { f: [[0, 0, 5], [0, 1, 5], [5, 0, 1], [5, 2, 1], [0, 3, 3]], tint: ['#c08050', 0.45], wall: null },
-  abyss:     { f: [[3, 3, 6], [3, 2, 3], [1, 2, 3], [3, 0, 1], [3, 1, 1]], tint: ['#a050ff', 0.35], wall: [1, 4] },
+  thresholds: { f: [[0, 0, 6], [0, 1, 6], [0, 2, 6], [0, 3, 6], [1, 2, 2], [4, 0, 1], [4, 1, 1]], tint: null, wall: [0, 4] },
+  roots:      { f: [[2, 1, 4], [2, 2, 3], [2, 3, 4], [2, 0, 5], [1, 1, 3]], tint: ['#5aa040', 0.3], wall: null },
+  crystal:    { f: [[3, 3, 6], [0, 2, 5], [4, 2, 3], [3, 2, 1]], tint: ['#c070ff', 0.2], wall: [1, 4] },
+  crypts:     { f: [[1, 0, 4], [1, 1, 5], [1, 2, 5], [0, 1, 3], [0, 2, 3]], tint: ['#3a8a8a', 0.28], wall: [0, 4] },
+  ossuary:    { f: [[5, 0, 2], [5, 1, 2], [5, 3, 4], [4, 0, 3], [4, 1, 3], [0, 3, 4]], tint: ['#d8c090', 0.25], wall: [0, 4] },
+  forge:      { f: [[4, 0, 4], [4, 1, 4], [4, 2, 4], [4, 3, 2], [0, 3, 3]], tint: ['#ff5a2a', 0.38], wall: [0, 4] },
+  whisper:    { f: [[3, 3, 5], [1, 2, 4], [5, 3, 3], [0, 0, 3]], tint: ['#4a7aff', 0.38], wall: [1, 4] },
+  blood:      { f: [[5, 2, 3], [5, 1, 2], [0, 0, 4], [0, 2, 4], [1, 2, 3]], tint: ['#ff2a3a', 0.42], wall: [0, 4] },
+  citadel:    { f: [[0, 0, 4], [0, 2, 4], [4, 1, 3], [4, 2, 3], [1, 2, 3]], tint: ['#9a7aff', 0.22], wall: [0, 4] },
+  abyss:      { f: [[3, 3, 6], [3, 2, 3], [1, 2, 3], [3, 0, 1], [3, 1, 1]], tint: ['#a050ff', 0.35], wall: [1, 4] },
 };
 function pickW(list, r) { const tot = list.reduce((a, x) => a + x[2], 0); let v = r * tot; for (const x of list) { v -= x[2]; if (v <= 0) return x; } return list[0]; }
 function drawTileFloor(g, TI, TS, X, Y, i, j, H) {
@@ -365,11 +365,11 @@ function drawTileWall(g, TI, TS, X, Y, i, j, H, Wl) {
 
 // Декор кімнат: колони, бочки, рослини, кристали, прапори (не заважають рухові)
 const DECOR_SETS = {
-  catacombs: ['p16', 'p17', 'p18', 'p10', 'p12', 'p22', 'p29', 'p11'], crypts: ['p16', 'p18', 'p22', 'p30', 'p29', 'p31'],
-  fungal: ['p23', 'p24', 'p30', 'p31', 'q2', 'p22'], forest: ['p23', 'p24', 'p30', 'p31', 'q2', 'p11'],
-  ice: ['p26', 'p28', 'p17', 'p13', 'p22'], temple: ['p16', 'p17', 'p18', 'p29', 'p10', 'q3'],
-  mines: ['p26', 'p27', 'p28', 'q5', 'p11', 'p12', 'p10'], forge: ['p10', 'p12', 'p13', 'p17', 'q3', 'p11'],
-  library: ['p16', 'p18', 'p29', 'p10', 'p12'], abyss: ['p26', 'p27', 'p28', 'q5', 'p22', 'p18'],
+  thresholds: ['p16', 'p17', 'p18', 'p10', 'p12', 'p22', 'p11', 'p13'], roots: ['p23', 'p24', 'p30', 'p31', 'q2', 'p11'],
+  crystal: ['p26', 'p27', 'p28', 'q5', 'p11', 'p12'], crypts: ['p16', 'p18', 'p22', 'p30', 'p29', 'p31'],
+  ossuary: ['p29', 'p16', 'p18', 'p22', 'p11', 'q3'], forge: ['p10', 'p12', 'p13', 'p17', 'q3', 'p11'],
+  whisper: ['p26', 'p28', 'p22', 'p18', 'q5'], blood: ['p29', 'p16', 'p17', 'p10', 'q4'],
+  citadel: ['p16', 'p17', 'p18', 'p13', 'p22', 'p12'], abyss: ['p26', 'p27', 'p28', 'q5', 'p22', 'p18'],
 };
 const TALL_DECOR = { p16: 1, p17: 1, p18: 1, p26: 1, q5: 1, p29: 0 };
 function placeDecor(m) {
@@ -395,7 +395,7 @@ function placeDecor(m) {
     }
   });
   // прапори на стінах
-  if (B.light === 'torch' || B.id === 'temple' || B.id === 'library')
+  if (B.light === 'torch' || B.id === 'ossuary' || B.id === 'blood')
     for (let j = 1; j < MH - 1; j++) for (let i = 1; i < MW - 1; i++)
       if (t[j * MW + i] === 0 && t[(j + 1) * MW + i] === 1 && chance(0.025) && !m.lights.some(l => Math.abs(l.x - (i + 0.5) * TILE) < TILE * 2 && Math.abs(l.y - (j + 0.7) * TILE) < TILE))
         m.decor.push({ x: (i + 0.5) * TILE, y: (j + 0.95) * TILE, n: chance(0.5) ? 'p19' : 'p20', sc: 0.42, wall: true });
@@ -442,6 +442,13 @@ function drawFloor(px, g, X, Y, i, j, F, r, H, open) {
 }
 function drawWater(px, g, X, Y, i, j, B, H, T) {
   const k = B.hazard.kind;
+  if (k === 'blood') {
+    px(X, Y, '#4a0a14', TP, TP);
+    for (let q = 0; q < 3; q++) px(X + ((H(i, j, q + 2) * 11) | 0), Y + 3 + q * 5, '#8a1a28', 4, 1);
+    const ed = '#6a2a30';
+    if (T(i, j - 1) === 1) px(X, Y, ed, TP, 2); if (T(i - 1, j) === 1) px(X, Y, ed, 1, TP); if (T(i + 1, j) === 1) px(X + TP - 1, Y, ed, 1, TP);
+    return;
+  }
   if (k === 'quicksand') {
     px(X, Y, '#5a4628', TP, TP);
     for (let q = 0; q < 4; q++) { const y = Y + 2 + q * 4; for (let x = 0; x < TP; x += 3) px(X + x, y + ((x + q) % 2), '#6e5834', 2, 1); }

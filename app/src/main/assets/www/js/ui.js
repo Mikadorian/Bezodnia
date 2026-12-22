@@ -378,7 +378,7 @@ const UI = (() => {
     const c = $('minimap'), g = c.getContext('2d'), k = c.width / MW;
     g.clearRect(0, 0, c.width, c.height);
     g.fillStyle = 'rgba(8,5,14,0.75)'; g.fillRect(0, 0, c.width, c.height);
-    const mc = { 1: lighten(M.biome.floor.a, 0.35), 2: M.biome.hazard && M.biome.hazard.kind === 'quicksand' ? '#8a7040' : '#2a6a9a', 3: '#e0501a', 4: '#05030a' };
+    const mc = { 1: lighten(M.biome.floor.a, 0.35), 2: M.biome.hazard && M.biome.hazard.kind === 'blood' ? '#8a1a28' : M.biome.hazard && M.biome.hazard.kind === 'quicksand' ? '#8a7040' : '#2a6a9a', 3: '#e0501a', 4: '#05030a' };
     for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) { const v = M.t[j * MW + i]; if (explored[j * MW + i] && v) { g.fillStyle = mc[v]; g.fillRect(i * k, j * k, k, k); } }
     const dot = (x, y, col, r) => { g.fillStyle = col; g.fillRect(x / TILE * k - r / 2, y / TILE * k - r / 2, r, r); };
     const ex = (x, y) => explored[Math.floor(y / TILE) * MW + Math.floor(x / TILE)];
