@@ -101,3 +101,4 @@ void splat2(float x,float y,float rx,float ry,S3 col,float a);
 void flame(Cam&C,S3 p,float h,float t,float a,float seed,float wind=0);
 void line2(float x0,float y0,float x1,float y1,float w,S3 col,float a);
 void lightning(float x0,float y0,float x1,float y1,int sd,S3 col,float a,float w,int dep=0);
+void smp4(const Tex&t,float u,float v,float*o);

@@ -21,7 +21,7 @@ with sync_playwright() as p:
     for f in range(10,101,10):
         pg.evaluate(f"loadFloor({f})"); st=pg.evaluate("[G.state,Cine.playing]")
         if f in(10,50,100):
-            pg.wait_for_function("document.getElementById('cine-v').currentTime>7.2",timeout=25000); pg.screenshot(path=OUT+f'g_c{f}.png')
+            pg.wait_for_function("document.getElementById('cine-v').currentTime>9.7",timeout=25000); pg.screenshot(path=OUT+f'g_c{f}.png')
             pg.wait_for_function("!Cine.playing",timeout=9000)
         else:
             pg.wait_for_function("document.getElementById('cine-v').currentTime>0.2",timeout=8000); pg.evaluate("UI.onBack()")

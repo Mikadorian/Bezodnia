@@ -330,18 +330,18 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 #cine.out { display: block; opacity: 0; transition: opacity .4s; pointer-events: none; }
 #cine-end { opacity: 0; z-index: 1; will-change: opacity; }
 #cine-end.on { opacity: 1; }
-#cine-title, #cine-quote, #cine-sub, #btn-skip { z-index: 2; }
+#cine-title, #cine-sub, #btn-skip { z-index: 2; }
 #cine-v, #cine-end { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 #cine-sub { position: absolute; left: 6%; right: 6%; bottom: calc(9% + var(--sab)); text-align: center; font-family: Georgia, serif; font-size: clamp(18px, 4.9vw, 25px); line-height: 1.45;
   color: #f6f0ff; text-shadow: 0 2px 4px #000, 0 0 3px #000, 0 0 20px #000, 0 0 34px rgba(0,0,0,.9); opacity: 0; }
 #cine-sub:not(:empty)::before { content: ''; position: absolute; inset: -34px -12%; z-index: -1; background: radial-gradient(closest-side, rgba(4,2,10,.72), rgba(4,2,10,0)); }
 #cine-sub.in { animation: subIn .7s forwards; }
-#cine-title, #cine-quote { position: absolute; left: 6%; right: 6%; text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; margin: 0; }
+#cine-title { position: absolute; left: 6%; right: 6%; text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; margin: 0; }
 #cine-title { top: calc(8% + 34px + var(--sat)); }
-#cine-quote { bottom: calc(6% + var(--sab)); font-family: Georgia, serif; font-style: italic; font-size: clamp(17px, 4.6vw, 23px); line-height: 1.4; color: #f2eaff; text-shadow: 0 2px 5px #000, 0 0 16px #000; }
 #cine-name { margin: 0; font-family: Georgia, serif; font-size: clamp(29px, 8.4vw, 46px); line-height: 1.12; color: #fff; text-shadow: 0 0 26px var(--c), 0 0 8px var(--c), 0 3px 5px #000; }
-#cine-epi { margin: 8px 0 0; font-size: clamp(15px, 4vw, 19px); color: var(--c); font-weight: 700; text-shadow: 0 2px 4px #000, 0 0 8px #000; }
-#cine.show #cine-title, #cine.show #cine-quote { opacity: 1; transform: none; }
+#cine-epi { margin: 8px 0 0; font-size: clamp(15px, 4vw, 19px); color: #ecdfff; color: color-mix(in srgb, var(--c) 45%, #fff); font-weight: 700; text-shadow: 0 1px 3px #000, 0 2px 6px #000, 0 0 12px #000; }
+#cine-title::before { content: ''; position: absolute; inset: -40px -12%; z-index: -1; background: radial-gradient(closest-side, rgba(4,2,10,.62), rgba(4,2,10,0)); }
+#cine.show #cine-title { opacity: 1; transform: none; }
 .tabs.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
 .tabs.four .tab { font-size: 14px; padding: 6px 2px; }
 .scroll summary small { display: block; font-family: system-ui; font-size: 13px; color: #b8a67e; margin-top: 2px; }
