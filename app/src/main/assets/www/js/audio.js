@@ -1,5 +1,5 @@
 'use strict';
-// ===== Звук: синтезовані ефекти й генеративна музика (без файлів) =====
+// ===== Звук: бібліотека ефектів (js/sfxdata.js), фон локацій і генеративна музика =====
 
 const Sound = (() => {
   let ac = null, master, sfxG, musG, delay, fb, noiseBuf;
@@ -9,7 +9,9 @@ const Sound = (() => {
   function init() {
     if (ac) return;
     try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
-    master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = ducked ? 0 : 0.9;
+    const cmp = ac.createDynamicsCompressor(); cmp.threshold.value = -14; cmp.ratio.value = 5; cmp.attack.value = 0.004; cmp.release.value = 0.18;
+    master.connect(cmp); cmp.connect(ac.destination);
     sfxG = ac.createGain(); sfxG.connect(master);
     musG = ac.createGain(); musG.connect(master);
     delay = ac.createDelay(1); delay.delayTime.value = 0.42;
@@ -18,7 +20,7 @@ const Sound = (() => {
     delay.connect(dl); dl.connect(fb); fb.connect(delay); dl.connect(musG);
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    setVolume();
+    setVolume(); loadSamples();
   }
   function setVolume() {
     if (!ac) return;
@@ -71,12 +73,64 @@ const Sound = (() => {
     bell: () => { [[196, 0.32, 4], [392, 0.18, 3], [541, 0.12, 2.5], [735, 0.08, 2], [1058, 0.05, 1.5]].forEach(([f, v, t]) => tone(f, f * 0.995, t, 'sine', v)); noise(0.08, 0.15, 2500, 'bandpass'); },
   };
 
-  function play(name, arg) {
-    if (!ac || Save.settings.sfx <= 0) return;
-    const t = ac.currentTime;
-    if (last[name] && t - last[name] < 0.035) return;
+  // ---- Семпли (js/sfxdata.js): декодуються після першого дотику ----
+  const BUF = {}; let loading = false, live = 0, ambSrc = null, ambName = '', ambG = null, ducked = false;
+  const MINGAP = { xp: 0.045, coin: 0.05, burn: 0.25, step: 0.1 };
+  function loadSamples() {
+    if (loading || !ac || typeof SFX_DATA === 'undefined') return; loading = true;
+    // ефекти спершу, довгі фонові петлі наприкінці
+    const names = Object.keys(SFX_DATA).sort((a, b) => a.startsWith('amb_') - b.startsWith('amb_'));
+    const next = () => {
+      const k = names.shift(); if (!k) return;
+      const bin = atob(SFX_DATA[k]), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+      SFX_DATA[k] = null;
+      const done = () => next();
+      try { const pr = ac.decodeAudioData(u.buffer, bf => { BUF[k] = bf; if (k === ambName) amb(k, true); done(); }, done); if (pr && pr.catch) pr.catch(() => { }); } catch (e) { done(); }
+    };
+    for (let i = 0; i < 4; i++) next();
+  }
+  // Псевдоніми: назва → варіанти семплів (щоб повтори не звучали однаково)
+  const ALT = { cast_staff: ['cast_staff1', 'cast_staff2'], cast_sickle: ['cast_sickle1', 'cast_sickle2'], step_stone: ['step_stone1', 'step_stone2'], step_grass: ['step_grass1', 'step_grass2'],
+    step_water: ['step_water1', 'step_water2'], step_metal: ['step_metal1', 'step_metal2'], hit: ['hit_bolt'], kill: ['die_beast'], shoot: ['cast_staff1', 'cast_staff2'], bow: ['cast_bow'], enemyShot: ['bolt_dark'] };
+  function has(name) { return !!(BUF[name] || (ALT[name] && BUF[ALT[name][0]])); }
+  // o: { v — гучність, r — висота, pan }
+  function play(name, o) {
+    if (!ac || ac.state !== 'running' || Save.settings.sfx <= 0) return;
+    const t = ac.currentTime, gap = MINGAP[name] || 0.055;
+    if (last[name] && t - last[name] < gap) return;
     last[name] = t;
-    try { FX[name] && FX[name](arg); } catch (e) { }
+    const alt = ALT[name], bf = BUF[alt ? alt[(Math.random() * alt.length) | 0] : name] || BUF[name];
+    if (!bf) { try { FX[name] && FX[name](typeof o === 'number' ? o : undefined); } catch (e) { } return; }
+    if (live > 26) return;
+    let v = 1, r = 0.94 + Math.random() * 0.12, pan = 0;
+    if (typeof o === 'number') r = 1 + Math.min(o, 24) * 0.025;
+    else if (o) { if (o.v != null) v = o.v; if (o.r) r *= o.r; pan = o.pan || 0; }
+    if (v < 0.03) return;
+    const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = bf; src.playbackRate.value = r; g.gain.value = v;
+    src.connect(g);
+    if (pan && ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(pn); pn.connect(sfxG); } else g.connect(sfxG);
+    live++; src.onended = () => { live--; }; src.start();
+  }
+  // Звук із точки світу: далі — тихіше, збоку — в один динамік
+  function at(name, x, y, v = 1, r) {
+    if (typeof P === 'undefined' || !P) return play(name, { v, r });
+    const dx = x - P.x, d = Math.hypot(dx, y - P.y); if (d > 560) return;
+    play(name, { v: v * Math.pow(1 - d / 600, 1.3), r, pan: dx / 420 });
+  }
+  // Фон локації
+  function amb(name, force) {
+    if (!ac) { ambName = name; return; }
+    if (name === ambName && ambSrc && !force) return;
+    if (ambSrc) { const s0 = ambSrc, g0 = ambG; try { g0.gain.linearRampToValueAtTime(0, ac.currentTime + 0.8); s0.stop(ac.currentTime + 0.9); } catch (e) { } ambSrc = null; }
+    ambName = name; if (!name || !BUF[name]) return;
+    ambSrc = ac.createBufferSource(); ambSrc.buffer = BUF[name]; ambSrc.loop = true; ambG = ac.createGain();
+    ambG.gain.setValueAtTime(0, ac.currentTime); ambG.gain.linearRampToValueAtTime(0.34, ac.currentTime + 1.5);
+    ambSrc.connect(ambG); ambG.connect(sfxG); ambSrc.start();
+  }
+  // На час відео власні музика й ефекти гри мовчать
+  function duck(on) {
+    ducked = on; if (!ac) return;
+    master.gain.cancelScheduledValues(ac.currentTime); master.gain.setTargetAtTime(on ? 0 : 0.9, ac.currentTime, on ? 0.05 : 0.3);
   }
 
   // ---- Музика ----
@@ -138,7 +192,7 @@ const Sound = (() => {
   }
   function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } if (ac) stopDrone(); }
 
-  return { init, resume, suspend, play, setVolume, music, stopMusic };
+  return { init, resume, suspend, play, at, amb, duck, has, setVolume, music, stopMusic, get samples() { return Object.keys(BUF).length; } };
 })();
 
 function vibrate(ms) {
@@ -148,3 +202,30 @@ function vibrate(ms) {
     else if (navigator.vibrate) navigator.vibrate(ms);
   } catch (e) { }
 }
+
+// ===== Хто як звучить =====
+// матеріал істоти → hurt_* / die_*
+const MOB_SND = {
+  rat: ['beast', 'bite'], skel: ['bone', 'swing'], archer: ['bone', 'swing', 'arrow'], slime: ['slime', 'spit'], ghost: ['spirit', 'claw'], bomber: ['slime', 'spit'],
+  cultist: ['human', 'swing', 'bolt_dark'], golem: ['stone', 'swing'], slimeling: ['slime', 'spit'], bat: ['beast', 'bite'], drowned: ['metal', 'swing'], shroom: ['slime', 'spit'],
+  puffer: ['slime', 'spit'], spider: ['bug', 'bite', 'web'], wolf: ['beast', 'bite'], treant: ['wood', 'swing'], wisp: ['spirit', 'burn'], icebat: ['beast', 'bite'],
+  yeti: ['metal', 'swing'], wraith: ['spirit', 'claw', 'ice'], iceslime: ['slime', 'ice'], scarab: ['bug', 'bite'], mummy: ['human', 'swing'], cgolem: ['crystal', 'swing'],
+  gemslime: ['crystal', 'spit'], imp: ['beast', 'claw', 'fire'], fgolem: ['metal', 'swing'], book: ['spirit', 'claw', 'spell'], shadow: ['spirit', 'claw'],
+  goldrat: ['beast', 'bite'], mimic: ['wood', 'bite'], eye: ['slime', 'bite', 'bolt_void'],
+};
+// боси: [матеріал, фізичний удар, магічний постріл, стихія, голос(висота)]
+const BOSS_SND = {
+  weaver: ['bug', 'claw', 'web', 'web', 'roar_weaver'], rooteater: ['wood', 'roots', 'spores', 'roots', 'roar_rooteater'], prism: ['crystal', 'crystal', 'zap', 'crystal', 'roar_prism'],
+  siren: ['human', 'swing', 'water', 'wave', 'roar_siren'], lich: ['bone', 'swing', 'souls', 'spell', 'roar_lich'], ashsmith: ['metal', 'metal_slam', 'fire', 'fire', 'roar_ashsmith'],
+  eye: ['slime', 'claw', 'bolt_void', 'void', 'roar_eye'], crimson: ['human', 'swing', 'blood', 'blood', 'roar_crimson'], archon: ['stone', 'metal_slam', 'zap', 'thunder', 'roar_archon'],
+  lord: ['spirit', 'swing', 'bolt_void', 'void', 'roar_lord'],
+  m_brood: ['bug', 'bite', 'web', 'web', 'roar_weaver'], m_blight: ['wood', 'roots', 'spores', 'roots', 'roar_rooteater'], m_shard: ['crystal', 'metal_slam', 'crystal', 'crystal', 'roar_prism'],
+  m_drowned: ['metal', 'metal_slam', 'water', 'wave', 'roar'], m_execut: ['bone', 'metal_slam', 'bolt_dark', 'souls', 'roar'], m_slag: ['metal', 'metal_slam', 'fire', 'fire', 'roar_ashsmith'],
+  m_mirror: ['crystal', 'claw', 'ice', 'teleport', 'laugh'], m_inquis: ['human', 'swing', 'blood', 'blood', 'roar_crimson'], m_herald: ['spirit', 'swing', 'zap', 'wind', 'roar_archon'],
+  m_vessel: ['metal', 'swing', 'bolt_void', 'void', 'roar_lord'],
+};
+const bossKey = e => e.mini ? e.def.k : BOSS_ORDER[e.bi];
+const mobSnd = e => (e.boss ? BOSS_SND[bossKey(e)] : MOB_SND[e.type]) || MOB_SND.skel;
+const BIOME_SND = { thresholds: ['amb_cave', 'stone'], roots: ['amb_forest', 'grass'], crystal: ['amb_crystal', 'stone'], crypts: ['amb_water', 'stone'], ossuary: ['amb_cave', 'stone'],
+  forge: ['amb_fire', 'metal'], whisper: ['amb_void', 'stone'], blood: ['amb_cave', 'stone'], citadel: ['amb_crystal', 'metal'], abyss: ['amb_void', 'stone'] };
+const HERO_VOICE = { wanderer: 'm', warden: 'm', witch: 'f', shade: 'f' };

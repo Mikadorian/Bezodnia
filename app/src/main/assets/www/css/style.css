@@ -159,7 +159,7 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 #floor-lbl { position: absolute; top: calc(10px + var(--sat)); left: 50%; transform: translateX(-50%); font-family: Georgia, serif; font-size: 13px; color: var(--mute); display: none; }
 #combo { position: absolute; top: calc(140px + var(--sat)); right: 12px; font-weight: 900; font-size: 18px; color: #ffcf5a; text-shadow: 0 0 12px rgba(255,180,40,.7), 0 2px 2px #000; opacity: 0; transition: opacity .2s; }
 #combo.on { opacity: 1; }
-#boss-bar { position: absolute; left: 50%; transform: translateX(-50%); top: calc(150px + var(--sat)); width: min(86vw, 420px); text-align: center; }
+#boss-bar { position: absolute; left: 50%; transform: translateX(-50%); top: calc(172px + var(--sat)); width: min(86vw, 420px); text-align: center; }
 #boss-name { font-family: Georgia, serif; font-size: 16px; color: #ffcf9a; text-shadow: 0 0 12px rgba(255,80,40,.8), 0 2px 2px #000; margin-bottom: 4px; }
 .bbar { height: 12px; border-radius: 6px; background: rgba(10,6,16,.85); border: 1px solid #6a2030; overflow: hidden; }
 #boss-fill { height: 100%; background: linear-gradient(90deg, #ff2a4a, #ffb02a); transition: width .2s; }
@@ -325,12 +325,24 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 #scr-victory h2 { color: #ffe08a; text-shadow: 0 0 24px rgba(255,200,80,.6); }
 
 /* ---------- вступний ролик ---------- */
-#intro { position: fixed; inset: 0; z-index: 60; background: #000; display: none; }
-#intro.on { display: block; }
-#intro-cv { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-#intro-sub { position: absolute; left: 6%; right: 6%; bottom: calc(10% + var(--sab)); text-align: center; font-family: Georgia, serif; font-size: clamp(17px, 4.6vw, 24px); line-height: 1.45;
-  color: #f2eaff; text-shadow: 0 2px 4px #000, 0 0 18px rgba(120,60,200,.6); opacity: 0; }
-#intro-sub.in { animation: subIn .9s forwards; }
+#cine { position: fixed; inset: 0; z-index: 60; background: #000; display: none; overflow: hidden; }
+#cine.on { display: block; }
+#cine.out { display: block; opacity: 0; transition: opacity .4s; pointer-events: none; }
+#cine-v { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+#cine-sub { position: absolute; left: 6%; right: 6%; bottom: calc(9% + var(--sab)); text-align: center; font-family: Georgia, serif; font-size: clamp(18px, 4.9vw, 25px); line-height: 1.45;
+  color: #f6f0ff; text-shadow: 0 2px 4px #000, 0 0 3px #000, 0 0 20px #000, 0 0 34px rgba(0,0,0,.9); opacity: 0; }
+#cine-sub.in { animation: subIn .7s forwards; }
+#cine-title, #cine-quote { position: absolute; left: 6%; right: 6%; text-align: center; opacity: 0; transform: translateY(10px); transition: opacity .35s, transform .35s; margin: 0; }
+#cine-title { top: calc(8% + 34px + var(--sat)); }
+#cine-quote { bottom: calc(6% + var(--sab)); font-family: Georgia, serif; font-style: italic; font-size: clamp(17px, 4.6vw, 23px); line-height: 1.4; color: #f2eaff; text-shadow: 0 2px 5px #000, 0 0 16px #000; }
+#cine-name { margin: 0; font-family: Georgia, serif; font-size: clamp(29px, 8.4vw, 46px); line-height: 1.12; color: #fff; text-shadow: 0 0 26px var(--c), 0 0 8px var(--c), 0 3px 5px #000; }
+#cine-epi { margin: 8px 0 0; font-size: clamp(15px, 4vw, 19px); color: var(--c); font-weight: 700; text-shadow: 0 2px 4px #000, 0 0 8px #000; }
+#cine.show #cine-title, #cine.show #cine-quote { opacity: 1; transform: none; }
+.tabs.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.tabs.four .tab { font-size: 14px; padding: 6px 2px; }
+.scroll summary small { display: block; font-family: system-ui; font-size: 13px; color: #b8a67e; margin-top: 2px; }
+.scroll .mug { flex: none; width: 48px; height: 48px; border-radius: 10px; background: #100b16; border: 1px solid #4a3d22; }
+.scroll .q { font-style: italic; color: #ffe0a0; }
 @keyframes subIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 #btn-skip { position: absolute; top: calc(12px + var(--sat)); right: 12px; min-height: 44px; padding: 8px 16px; border-radius: 12px; background: rgba(20,12,30,.7);
   border: 1px solid #4a3a6a; color: #c9b8ff; font-weight: 700; font-size: 15px; }

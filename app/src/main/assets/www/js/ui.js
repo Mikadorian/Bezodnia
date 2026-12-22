@@ -113,15 +113,38 @@ const UI = (() => {
   }
 
   // ---------- Хроніка ----------
+  let chronTab = 0;
+  const beastFloor = (k) => { const i = BOSS_ORDER.indexOf(k); return i >= 0 ? (i + 1) * 10 : MINI_DEFS.findIndex(m => m.k === k) * 10 + 5; };
+  const beastKnown = k => !!((Save.beasts || {})[k] || Save.stats.bestFloor > beastFloor(k));
   function renderChronicle() {
-    $('lore-count').textContent = Save.lore + ' / ' + LORE.scrolls.length;
-    $('scroll-list').innerHTML = LORE.scrolls.map((sc, i) => i < Save.lore
-      ? `<details class="scroll"><summary><span class="num">${i + 1}</span>${esc(L(sc.t))}</summary><p>${esc(L(sc.x))}</p></details>`
-      : `<div class="scroll locked"><span class="num">${i + 1}</span>${esc(T('scroll_locked'))}</div>`).join('')
-      + `<div class="group">${esc(T('hidden_scrolls'))}</div>`
-      + LORE.secrets.map((sc, i) => i < (Save.secretLore || 0)
-        ? `<details class="scroll secret"><summary><span class="num">✦</span>${esc(L(sc.t))}</summary><p>${esc(L(sc.x))}</p></details>`
-        : `<div class="scroll locked"><span class="num">?</span>${esc(T('hidden_scroll_locked'))}</div>`).join('');
+    const tabs = ['ch_scrolls', 'ch_beasts', 'ch_heroes', 'ch_places'];
+    $('chron-tabs').innerHTML = tabs.map((t, i) => `<button class="tab${i === chronTab ? ' on' : ''}" style="--c:var(--violet)" data-i="${i}">${esc(T(t))}</button>`).join('');
+    $('chron-tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { chronTab = +b.dataset.i; Sound.play('scroll'); renderChronicle(); });
+    $('chron-extra').style.display = chronTab ? 'none' : '';
+    const card = (num, t, sub, x, cls = '') => `<details class="scroll ${cls}"><summary>${num}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></summary>${x}</details>`;
+    const lock = (n, t) => `<div class="scroll locked"><span class="num">${n}</span>${esc(t)}</div>`;
+    let html = '', cnt = '';
+    if (chronTab === 0) {
+      cnt = Save.lore + ' / ' + LORE.scrolls.length;
+      html = LORE.scrolls.map((sc, i) => i < Save.lore ? card(`<span class="num">${i + 1}</span>`, L(sc.t), '', `<p>${esc(L(sc.x))}</p>`) : lock(i + 1, T('scroll_locked'))).join('')
+        + `<div class="group">${esc(T('hidden_scrolls'))}</div>`
+        + LORE.secrets.map((sc, i) => i < (Save.secretLore || 0) ? card('<span class="num">✦</span>', L(sc.t), '', `<p>${esc(L(sc.x))}</p>`, 'secret') : lock('?', T('hidden_scroll_locked'))).join('');
+    } else if (chronTab === 1) {
+      const keys = []; for (let i = 0; i < 10; i++) keys.push(MINI_DEFS[i].k, BOSS_ORDER[i]);
+      cnt = keys.filter(beastKnown).length + ' / ' + keys.length;
+      html = keys.map(k => {
+        const b = LORE.bestiary[k], i = BOSS_ORDER.indexOf(k), def = i >= 0 ? BOSS_DEFS[k] : MINI_DEFS.find(m => m.k === k), q = i >= 0 ? LORE.bossIntro[i] : b.q, f = beastFloor(k);
+        return beastKnown(k) ? card(`<canvas class="mug" width="96" height="96" data-k="${k}"></canvas>`, L(def.name), L(b.r) + ' · ' + T('floor', f), `<p class="q">${esc(L(q))}</p><p>${esc(L(b.x))}</p>`, 'beast') : lock(f, T('beast_locked', f));
+      }).join('');
+    } else if (chronTab === 2) {
+      cnt = HERO_IDS.filter(h => Save.heroes[h]).length + ' / ' + HERO_IDS.length;
+      html = HERO_IDS.map((h, i) => { const s = LORE.heroes[h]; return Save.heroes[h] ? card(`<span class="num">${i + 1}</span>`, L(s.r), '', `<p>${esc(L(s.x))}</p>`) : lock(i + 1, T('hero_story_locked')); }).join('');
+    } else {
+      const ids = Object.keys(LORE.places); cnt = ids.filter(b => Save.biomes[b]).length + ' / ' + ids.length;
+      html = ids.map((b, i) => { const bm = BIOMES.find(x => x.id === b); return Save.biomes[b] ? card(`<span class="num">${i + 1}</span>`, L(bm.name), L(LORE.zones[i]), `<p>${esc(L(LORE.places[b]))}</p>`) : lock(i + 1, T('place_locked', i * 10 + 1)); }).join('');
+    }
+    $('lore-count').textContent = cnt; $('scroll-list').innerHTML = html;
+    $('scroll-list').querySelectorAll('.mug').forEach(c => { const f = ART_META.bosses['boss.' + c.dataset.k][0], im = ART.img.bosses, g = c.getContext('2d'); if (!im) return; const k = Math.min(92 / f[2], 92 / f[3]); g.imageSmoothingQuality = 'high'; g.drawImage(im, f[0], f[1], f[2], f[3], 48 - f[2] * k / 2, 48 - f[3] * k / 2, f[2] * k, f[3] * k); });
   }
   function showPrologue(then) {
     prologueThen = then;
@@ -277,7 +300,7 @@ const UI = (() => {
       eq.onclick = () => {
         const i = itemSel.i, old = P.gear[it.slot];
         P.gear[it.slot] = it; if (old) P.bag[i] = old; else P.bag.splice(i, 1);
-        applyGear(P); checkArmed(); Sound.play('pick'); vibrate(15); itemSel = null; renderGear();
+        applyGear(P); checkArmed(); Sound.play('equip'); vibrate(15); itemSel = null; renderGear();
       };
       const sv = document.createElement('button'); sv.className = 'btn';
       sv.innerHTML = `${esc(T('salvage'))} · +${itemValue(it)} <span class="coin-i"></span>`;
@@ -288,7 +311,7 @@ const UI = (() => {
       un.textContent = T('unequip');
       un.onclick = () => {
         if (P.bag.length >= 16) { toast(T('bag_full_short'), '#ff7a7a', 1400); return; }
-        P.bag.push(it); P.gear[it.slot] = null; applyGear(P); Sound.play('click'); itemSel = null; renderGear();
+        P.bag.push(it); P.gear[it.slot] = null; applyGear(P); Sound.play('equip', { r: 0.85 }); itemSel = null; renderGear();
       };
       box.appendChild(un);
     }
@@ -512,7 +535,7 @@ const UI = (() => {
     $('btn-descend').addEventListener('click', () => { Sound.play('click'); const f = prologueThen; prologueThen = null; if (f) f(); else show('chronicle'); });
     $('btn-read-prologue').addEventListener('click', () => { Sound.play('click'); showPrologue(null); });
     $('btn-watch-intro').addEventListener('click', () => { Sound.play('click'); Intro.play(() => show('chronicle')); });
-    $('btn-skip').addEventListener('click', () => Intro.stop(true));
+    $('btn-skip').addEventListener('click', () => { Sound.play('click'); Cine.stop(true); });
     $('btn-resume').addEventListener('click', resume);
     $('btn-gear').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('gear'); });
     $('btn-gear-back').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('pause'); });
@@ -526,14 +549,14 @@ const UI = (() => {
     $('btn-victory-end').addEventListener('click', () => { Sound.play('click'); hideAll(); R.souls += 200; finishRun(false); });
   }
 
-  function backToMenu() { leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu'); }
+  function backToMenu() { Sound.amb(''); leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu'); }
 
   // Перемалювати поточний екран після зміни мови
   function refresh() { if (current) show(current); if (G.state === 'play' || G.state === 'pause') updateHud(); }
 
   // Кнопка «Назад» на Android
   function onBack() {
-    if (Intro.playing) { Intro.stop(true); return true; }
+    if (Cine.playing) { Cine.stop(true); return true; }
     if ($('confirm').classList.contains('on')) { $('confirm').classList.remove('on'); return true; }
     if (G.state === 'play') { pause(); return true; }
     if (G.state === 'pause') {

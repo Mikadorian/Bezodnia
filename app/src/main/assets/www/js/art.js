@@ -6,7 +6,6 @@ const HERO_IDS = ['wanderer', 'witch', 'warden', 'shade'];
 
 function loadArt(done) {
   const files = ['mobs', 'bosses', 'props', 'tiles', 'ui'];
-  for (const b in ART_META.banim) files.push('ba_' + b);
   for (const h of HERO_IDS) files.push('hero_' + h, 'cloth_' + h, 'eq_' + h, 'set_' + h, 'por_' + h);
   let left = files.length;
   const fin = () => { if (--left === 0) { ART.ready = true; done && done(); } };
@@ -89,8 +88,29 @@ const MOB_ART = {
 };
 const BOSS_ART = {};
 for (const k of ['weaver', 'rooteater', 'prism', 'siren', 'lich', 'ashsmith', 'eye', 'crimson', 'archon', 'lord']) BOSS_ART[k] = { b: k };
-for (const b in ART_META.banim) BOSS_ART[b].ba = b;
 for (const k of ['m_brood', 'm_blight', 'm_shard', 'm_drowned', 'm_execut', 'm_slag', 'm_mirror', 'm_inquis', 'm_herald', 'm_vessel']) BOSS_ART[k] = { b: k };
+for (const b in ART_META.banim) BOSS_ART[b].ba = b;
+// Атлас боса важить ~25 МБ у пам'яті, тому тримаємо лише поточний поверх і наступний
+function ensureBossArt(floor) {
+  const need = {};
+  for (const n of [floor, floor + 1]) { const k = n % 10 === 0 ? BOSS_ORDER[bossIndex(n)] : isMiniFloor(n) ? miniFor(n).k : ''; if (ART_META.banim[k]) need['ba_' + k] = 1; }
+  for (const k in ART.img) if (k.startsWith('ba_') && !need[k]) { ART.img[k].src = ''; delete ART.img[k]; }
+  for (const k in need) {
+    if (ART.img[k] || (ART.wait || (ART.wait = {}))[k]) continue;
+    ART.wait[k] = 1; const im = new Image();
+    im.onload = () => { delete ART.wait[k]; if (isNeeded(k)) ART.img[k] = im; }; im.onerror = () => { delete ART.wait[k]; };
+    im.src = 'v2/' + k + '.webp';
+  }
+  ART.need = need;
+}
+const isNeeded = k => !!(ART.need && ART.need[k]);
+const isAnimBoss = art => !!(art.ba && ART.img['ba_' + art.ba]);
+// Розмір на екрані: монстр ≤ 86 < міні-бос 135 < бос 195 < Владика 215 (корінь із площі кадру)
+const BOSS_SIZE = { mini: 135, main: 195, lord: 215 };
+function bossSc(art, mini) {
+  const f = isAnimBoss(art) ? bossAnimFrames(art, 'front', 'idle')[0] : mobFrames(art)[0];
+  return (mini ? BOSS_SIZE.mini : art.b === 'lord' ? BOSS_SIZE.lord : BOSS_SIZE.main) / Math.sqrt(f[2] * f[3]);
+}
 function mobFrames(art, anim) {
   const M2 = ART_META.mobs;
   if (art.b) return ART_META.bosses['boss.' + art.b];
@@ -136,19 +156,24 @@ function drawUiIcon(name, x, y, size) {
 const BUFF_ICON = { rage: 'pot_red', haste: 'pot_blue', shield: 'pot_purple', bomb: 'sk_w3' };
 
 // ---------- Повні анімації босів (4 види: front/back/q/side) ----------
-function bossAnimFrames(art, view, anim) { return ART_META.banim[art.ba][view + '.' + anim]; }
-function bossAnimH(art) { const f = bossAnimFrames(art, 'q', 'idle'); return f[0][3]; }
+function bossAnimFrames(art, view, anim) {
+  const B = ART_META.banim[art.ba];
+  return B[view + '.' + anim] || (view === 'q' && B['side.' + anim]) || (anim === 'rage' && B[view === 'q' && !B['q.idle'] ? 'side.special' : view + '.special']) || B['front.' + anim] || B['front.idle'];
+}
 function bossPick(e, T) {
-  const art = enemyArt(e), lookP = Math.abs(P.y - e.y) > Math.abs(P.x - e.x) * 1.2 ? (P.y > e.y ? 'front' : 'back') : 'q';
+  const art = enemyArt(e), hasQ = !!ART_META.banim[art.ba]['q.idle'];
+  const lookP = Math.abs(P.y - e.y) > Math.abs(P.x - e.x) * (hasQ ? 1.2 : 0.8) ? (P.y > e.y ? 'front' : 'back') : 'q';
   const flipP = P.x < e.x;
-  const pick = (view, anim, k, flip) => { const fr = bossAnimFrames(art, view, anim); return [fr[Math.min(fr.length - 1, Math.max(0, (k * fr.length) | 0))], view === 'back' ? false : flip]; };
+  const pick = (view, anim, k, flip) => { const fr = bossAnimFrames(art, view, anim); return [fr[Math.min(fr.length - 1, Math.max(0, (k * fr.length) | 0))], view === 'q' || view === 'side' ? flip : false]; };
   const a = e.anim;
   if (a && a.t < a.d) return pick(lookP, a.k, a.t / a.d, flipP);
   if (e.hurtT > 0) return pick(lookP, 'hurt', 1 - e.hurtT / 0.35, flipP);
   if (e.mvT > 0) {
     const mx = e.mvx || 0, my = e.mvy || 0;
-    const view = Math.abs(my) > Math.abs(mx) * 1.2 ? (my > 0 ? 'front' : 'back') : 'side';
+    const view = Math.abs(my) > Math.abs(mx) * (hasQ ? 1.2 : 0.8) ? (my > 0 ? 'front' : 'back') : 'side';
     return pick(view, 'move', (T * 1.4 + e.bob * 0.1) % 1, mx < 0);
   }
-  return pick('q', 'idle', (T * 0.9) % 1, flipP);
+  return pick(hasQ ? 'q' : lookP, 'idle', (T * 0.9) % 1, flipP);
 }
+// Кадри чистих ефектів (вибухи, сплески), намальовані на аркушах босів
+function bossFxFrames(e) { const art = e && e.boss && enemyArt(e); return art && isAnimBoss(art) ? ART_META.banim[art.ba].fx : null; }

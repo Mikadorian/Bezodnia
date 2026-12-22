@@ -39,7 +39,7 @@
   <div id="toasts"></div>
 </div>
 <div id="hurt"></div>
-<div id="intro"><canvas id="intro-cv"></canvas><div id="intro-sub"></div><button id="btn-skip" data-i18n="skip"></button></div>
+<div id="cine"><video id="cine-v" playsinline preload="none"></video><div id="cine-title"><h2 id="cine-name"></h2><p id="cine-epi"></p></div><p id="cine-quote"></p><div id="cine-sub"></div><button id="btn-skip" data-i18n="skip"></button></div>
 <div id="banner"><div id="banner-t"></div><div id="banner-s"></div><div id="banner-q"></div></div>
 
 <!-- ============ Головне меню ============ -->
@@ -95,9 +95,12 @@
 <!-- ============ Хроніка ============ -->
 <section id="scr-chronicle" class="screen panel-screen">
   <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="chronicle"></h2><span class="wallet" id="lore-count"></span></header>
+  <div class="tabs four" id="chron-tabs"></div>
   <div class="list">
+    <div id="chron-extra" class="list">
     <button class="btn" id="btn-watch-intro" data-i18n="watch_intro"></button>
     <button class="btn ghost" id="btn-read-prologue" data-i18n="read_prologue"></button>
+    </div>
     <div id="scroll-list" class="list"></div>
   </div>
 </section>
@@ -219,12 +222,14 @@
 <script src="js/art.js"></script>
 <script src="js/biomes.js"></script>
 <script src="js/lore.js"></script>
+<script src="js/lore2.js"></script>
 <script src="js/sprites.js"></script>
 <script src="js/items.js"></script>
+<script src="js/sfxdata.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/map.js"></script>
 <script src="js/game.js"></script>
-<script src="js/intro.js"></script>
+<script src="js/cine.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>

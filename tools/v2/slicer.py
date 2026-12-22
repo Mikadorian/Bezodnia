@@ -65,3 +65,11 @@ def clean_small(rgba,minarea=30):
     keep=np.zeros(n+1,bool); keep[1:]=sizes>=minarea
     out=rgba.copy(); out[...,3]=np.where(keep[lab]|(rgba[...,3]<=40),rgba[...,3],0)
     return out
+
+def unspill(rgba,k=.4):
+    """Фіолетові/червоні напівпрозорі ефекти поверх зеленого: розділяємо колір і прозорість"""
+    f=rgba.astype(np.float32); r,g,b,al=[f[...,i] for i in range(4)]
+    m=np.maximum(r,b); dom=g-m; s=np.clip((dom+4)/22,0,1); s=s*s*(3-2*s)
+    ex=np.maximum(0,dom)+k*m*s; a=np.clip(1-ex/255*1.25,.12,1)
+    R=np.clip(r/a,0,255); B=np.clip(b/a,0,255); G=np.clip((g-ex)/a,0,255)
+    return np.dstack([R,np.minimum(G,np.maximum(R,B)*(1-.25*s)),B,al*a]).astype(np.uint8)

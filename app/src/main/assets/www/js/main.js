@@ -38,12 +38,12 @@
   addEventListener('pointerdown', unlock, { once: true });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (G.state === 'play') UI.pause(); saveRun(); Sound.stopMusic(); persist(); }
-    else if (G.state !== 'boot') { Sound.resume(); Sound.music(M && M.boss && G.state !== 'menu' ? 'boss' : 'calm'); }
+    if (document.hidden) { Cine.pause(); if (G.state === 'play') UI.pause(); saveRun(); Sound.stopMusic(); persist(); Sound.suspend(); }
+    else if (G.state !== 'boot') { Sound.resume(); Cine.resume(); Sound.music(M && M.boss && G.state !== 'menu' ? 'boss' : 'calm'); }
   });
   window.onAndroidBack = () => UI.onBack();
-  window.onAndroidPause = () => { if (G.state === 'play') UI.pause(); saveRun(); persist(); Sound.suspend(); };
-  window.onAndroidResume = () => { Sound.resume(); };
+  window.onAndroidPause = () => { Cine.pause(); if (G.state === 'play') UI.pause(); saveRun(); persist(); Sound.suspend(); };
+  window.onAndroidResume = () => { Sound.resume(); Cine.resume(); };
   addEventListener('contextmenu', e => e.preventDefault());
 
   // хуки для автотестів

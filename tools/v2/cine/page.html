@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><body style="margin:0;background:#000"><canvas id=c width=720 height=1280></canvas>
+<script src="www/js/artmeta.js"></script><script src="cine.js"></script><script src="intro.js"></script>
+<script>
+(async()=>{const L=[];for(const k in B){L.push(load('b_'+k,'b_'+k+'.png'),load('ba_'+k,'www/v2/ba_'+k+'.webp'))}
+for(const h of['wanderer','witch','warden','shade'])L.push(load('h_'+h,'h_'+h+'.png'),load('hs_'+h,'www/v2/hero_'+h+'.webp'));
+for(const f of['bgL','bgR','title','full','map00','map01'])L.push(load(f,f+'.jpg'));await Promise.all(L);initBoss();window.READY=1})();
+window.grab=(fn,key,a,n)=>{const o=[];for(let i=a;i<a+n;i++){const t=i/30;fn==='boss'?bossFrame(key,t):introFrame(t);o.push(cv.toDataURL('image/jpeg',.93).slice(23))}return o};
+</script>

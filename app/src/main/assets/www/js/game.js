@@ -107,8 +107,8 @@ function startRun() {
   holidayFlags();
   if (G.party) { setTimeout(() => UI.toast(T('party'), '#ffd23f', 4000), 1500); unlockAch('party'); }
   G.pendingLv = 0; G.slow = 1; G.dying = 0;
-  loadFloor(1);
   G.state = 'play';
+  loadFloor(1);
   UI.enterGame();
   if (Save.meta.epic) {
     const ep = PERKS.filter(pk => pk.rar === 2);
@@ -129,8 +129,8 @@ function continueRun() {
   applyGear(P);
   G.pendingLv = 0; G.slow = 1; G.dying = 0;
   UI.clearToasts();
-  loadFloor(R.floor);
   G.state = 'play';
+  loadFloor(R.floor);
   UI.enterGame();
 }
 
@@ -144,7 +144,8 @@ function clearRun() { Save.run = null; persist(); }
 function loadFloor(n) {
   R.floor = n; R.hitFloor = false;
   const boss = isBossFloor(n);
-  const scroll = !boss && Save.lore < LORE.scrolls.length && (n === 1 || Math.random() < 0.4);
+  ensureBossArt(n);
+  const scroll = !boss && Save.lore < LORE.scrolls.length && (n === 1 || Math.random() < 0.55);
   M = genMap(n, boss, { extraChest: !!Save.meta.treasure, scroll, secretScroll: (Save.secretLore || 0) < LORE.secrets.length && Math.random() < 0.6 });
   E = []; PB = []; EB = []; PK = []; PT = []; NUM = []; FX = [];
   P.x = M.start.x; P.y = M.start.y; cam.x = P.x; cam.y = P.y; P.slowT = 0;
@@ -157,11 +158,14 @@ function loadFloor(n) {
   if (n >= 10 && R.time < 480) unlockAch('swift');
   const bi = biomeIndex(n);
   const mn = mapName(n);
-  UI.floorBanner(n, boss ? L(bossFor(n).name) : (mn ? L(mn) : L(M.biome.name)), boss, boss ? L(LORE.bossIntro[bossIndex(n)]) : (n % 10 === 1 ? L(M.biome.name) + ' · ' + L(LORE.zones[bi]) : isMiniFloor(n) ? L(miniFor(n).name) : ''));
+  const mk = LORE.marks[M.biome.id];
+  if (!boss) UI.floorBanner(n, mn ? L(mn) : L(M.biome.name), false, n % 10 === 1 ? L(M.biome.name) + ' · ' + L(LORE.zones[bi]) : isMiniFloor(n) ? L(miniFor(n).name) : mk ? L(mk[(n * 7 + R.kills) % mk.length]) : '');
   Sound.music(boss ? 'boss' : 'calm');
+  Sound.amb((BIOME_SND[M.biome.id] || BIOME_SND.thresholds)[0]);
   UI.setBoss(null);
   checkAch();
   saveRun();
+  if (boss) { if (G.noCine) UI.floorBanner(n, L(bossFor(n).name), true, L(LORE.bossIntro[bossIndex(n)])); else bossCinematic(n); }
 }
 
 function spawnEnemies(n) {
@@ -204,11 +208,11 @@ function spawnMini(n) {
   const def = miniFor(n), lvl = Math.floor(n / 10);
   // найбільша кімната, далеко від старту
   let best = null, bs = -1;
-  for (const r of M.rooms.slice(1)) { const c = { x: (r.x + r.w / 2) * TILE, y: (r.y + r.h / 2) * TILE }; const sc = r.w * r.h + Math.hypot(c.x - M.start.x, c.y - M.start.y) / TILE; if (sc > bs && !collides(c.x, c.y, def.r)) { bs = sc; best = c; } }
+  for (const r of M.rooms.slice(1)) { const c = { x: (r.x + r.w / 2) * TILE, y: (r.y + r.h / 2) * TILE }; const sc = r.w * r.h + Math.hypot(c.x - M.start.x, c.y - M.start.y) / TILE; if (sc > bs && !collides(c.x, c.y, 29)) { bs = sc; best = c; } }
   if (!best) return;
   const e = {
     type: 'boss', boss: true, mini: true, def, bi: 0, d: { col: def.col, xp: 20, fly: !!def.fly }, name: def.name, x: best.x, y: best.y,
-    r: def.r, sc: 4, hp: 260 * (1 + lvl * 0.8), dmg: 11 * (1 + lvl * 0.4), spd: def.spd,
+    r: 29, sc: 4, hp: 260 * (1 + lvl * 0.8), dmg: 11 * (1 + lvl * 0.4), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -223,7 +227,7 @@ function spawnBoss(n) {
   const c = M.rooms[1];
   const e = {
     type: 'boss', boss: true, def, bi, d: { col: def.col, xp: 40, fly: !!def.fly }, name: def.name, x: (c.x + c.w / 2) * TILE, y: (c.y + 6) * TILE,
-    r: def.r, sc: def.scale, spr: def.spr, hp: 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: 14 * (1 + lvl * 0.42), spd: def.spd,
+    r: BOSS_ORDER[bi] === 'lord' ? 48 : 42, sc: def.scale, spr: def.spr, hp: 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: 14 * (1 + lvl * 0.42), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -254,18 +258,21 @@ function playerDamage() {
   return d;
 }
 
-function damageEnemy(e, amount, crit, kx = 0, ky = 0) {
+const HIT_SND = { bolt: 'hit_bolt', orb: 'hit_orb', arrow: 'hit_arrow', blade: 'hit_blade' };
+function damageEnemy(e, amount, crit, kx = 0, ky = 0, snd) {
   if (e.dead) return;
   if (!e.boss && P.execute && (e.hp - amount) / e.maxHp < P.execute) amount = e.hp;
   e.hp -= amount; e.flash = 0.09; e.aggro = true;
-  if (e.boss && amount > e.maxHp * 0.025 && !(e.hurtCd > G.t)) { e.hurtT = 0.35; e.hurtCd = G.t + 1.6; }
+  if (e.boss && amount > e.maxHp * 0.025 && !(e.hurtCd > G.t)) { e.hurtT = 0.35; e.hurtCd = G.t + 1.6; Sound.at('hurt_' + mobSnd(e)[0], e.x, e.y, 1, 0.72); }
   R.dmg += amount;
   if (!e.boss) { e.kx += kx; e.ky += ky; }
   if (P.leech) { const h = amount * P.leech; P.hp = Math.min(P.maxHp, P.hp + h); }
   addNum(e.x, e.y - e.r, Math.round(amount), crit ? '#ffd23f' : '#ffffff', crit);
   if (P && FX.length < 160) { const hf = HERO_FX[P.hero]; FX.push({ k: 'spr', n: crit ? hf.big : hf.hit, x: e.x + rand(-5, 5), y: e.y - e.r * 0.6, t: 0, life: crit ? 0.32 : 0.22, sz: crit ? 46 : 30, rot: Math.random() * 6.28 }); }
-  Sound.play('hit');
+  Sound.at(snd || HIT_SND[WEAPONS[P.wtype].kind] || 'hit', e.x, e.y, snd ? 0.5 : 0.75);
+  if (crit) Sound.at('crit', e.x, e.y, 0.7);
   if (e.hp <= 0) killEnemy(e);
+  else if (!e.boss && !(e.voT > G.t)) { e.voT = G.t + 0.45; Sound.at('hurt_' + mobSnd(e)[0], e.x, e.y, 0.6, e.elite ? 0.8 : 1); }
 }
 
 function killEnemy(e) {
@@ -279,7 +286,8 @@ function killEnemy(e) {
   addCorpse(e);
   particles(e.x, e.y, col, e.boss ? 80 : 14, e.boss ? 260 : 140, 0.6, 3);
   particles(e.x, e.y, '#2a0a14', e.boss ? 30 : 6, 80, 0.9, 4);
-  Sound.play('kill');
+  Sound.at('die_' + mobSnd(e)[0], e.x, e.y, e.boss ? 1.2 : 0.9, e.boss ? (e.mini ? 0.8 : 0.65) : e.elite ? 0.82 : 1);
+  if (e.boss) Sound.at(mobSnd(e)[4], e.x, e.y, 1, 0.8);
   dropPickup('xp', e.x, e.y, e.d.xp * (e.elite ? 3 : 1));
   if (Math.random() < 0.35 || e.elite) dropPickup('coin', e.x, e.y, Math.ceil(rand(1, 3) * (1 + R.floor * 0.15) * (e.elite ? 3 : 1)));
   if (Math.random() < 0.035) dropPickup('heart', e.x, e.y, 20);
@@ -303,13 +311,13 @@ const luck = () => (Save.meta.luck || 0);
 
 function addCorpse(e) {
   if (!ART.img.mobs) return;
-  const art = enemyArt(e), fh = art.ba && ART.img['ba_' + art.ba] ? bossAnimH(art) : mobHeight(art);
-  const h = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
-  FX.push({ k: 'corpse', art, x: e.x, y: e.y + e.r * 0.9, sc: h / fh, h, flip: art.ba ? P.x < e.x : art.right ? e.face < 0 : e.face > 0, t: 0, life: art.ba ? 2.4 : art.a ? 0.9 : 0.5 });
+  const art = enemyArt(e), fh = mobHeight(art), bsc = e.boss ? bossSc(art, e.mini) : 0;
+  const h = e.boss ? BOSS_SIZE[e.mini ? 'mini' : 'main'] : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
+  FX.push({ k: 'corpse', art, x: e.x, y: e.y + e.r * 0.9, sc: bsc || h / fh, h, flip: isAnimBoss(art) ? !!ART_META.banim[art.ba]['q.death'] && P.x < e.x : art.right ? e.face < 0 : e.face > 0, t: 0, life: isAnimBoss(art) ? 2.4 : e.boss ? 1.1 : art.a ? 0.9 : 0.5 });
 }
 function sporeCloud(x, y, dmg) {
   FX.push({ k: 'cloud', x, y, r: 62, t: 0, life: 3, dmg: dmg * 0.35, tick: 0 });
-  particles(x, y, '#a07ad0', 16, 90, 0.8, 4);
+  particles(x, y, '#a07ad0', 16, 90, 0.8, 4); Sound.at('spores', x, y, 0.9);
 }
 function explode(e, hurtPlayer = true) {
   e.exploded = true;
@@ -317,7 +325,7 @@ function explode(e, hurtPlayer = true) {
   FX.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: R0, t: 0, life: 0.35, col: '#ff9a3a' });
   particles(e.x, e.y, '#ffb347', 30, 240, 0.5, 4, true);
   particles(e.x, e.y, '#3a2a20', 16, 120, 0.9, 5);
-  Sound.play('boom'); shake(10);
+  Sound.at('boom', e.x, e.y); Sound.at('fire', e.x, e.y, 0.7); shake(10);
   if (hurtPlayer && d2(P.x, P.y, e.x, e.y) < (R0 + P.r) ** 2) hurtPlayerFn(e.dmg, null);
   if (!e.dead) { e.dead = true; R.kills++; Save.stats.kills++; dropPickup('xp', e.x, e.y, e.d.xp); }
 }
@@ -325,30 +333,31 @@ function explode(e, hurtPlayer = true) {
 function hurtPlayerFn(dmg, src) {
   if (P.inv > 0 || G.god || G.state !== 'play') return;
   if (P.shield > 0) {
-    P.shield--; P.inv = 0.5; Sound.play('shield');
+    P.shield--; P.inv = 0.5; Sound.play(P.shield <= 0 ? 'shield_break' : 'shield');
     FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: 50, t: 0, life: 0.3, col: '#6ad8ff' });
     if (P.shield <= 0) delete P.buffs.shield;
     return;
   }
   dmg *= Math.max(0.3, 1 - P.armor * 0.06);
   P.hp -= dmg; P.inv = 0.6; P.hurtT = 0.3; R.combo = 0; R.hitFloor = true; G.lastHit = src ? (src.boss ? 'boss' : src.type) : 'bullet';
-  if (src && src.d && src.d.chill) P.slowT = 1.2;
+  if (src && src.d && src.d.chill) { P.slowT = 1.2; Sound.play('ice'); }
+  if (src && !src.boss) Sound.play(mobSnd(src)[1]);
   addNum(P.x, P.y - 20, Math.round(dmg), '#ff4a5a', true);
-  shake(9); vibrate(45); Sound.play('hurt'); UI.hurtFlash();
+  shake(9); vibrate(45); Sound.play('hurt', { v: 0.8 }); Sound.play('hurt_' + HERO_VOICE[P.hero]); UI.hurtFlash();
   particles(P.x, P.y, '#c01830', 10, 130, 0.5, 3);
   if (src && P.thorns && !src.dead) damageEnemy(src, playerDamage() * P.thorns, false);
   if (P.hp <= 0) {
     if (P.revives > 0) {
       P.revives--; P.hp = P.maxHp * 0.5; P.inv = 2.5;
       novaBlast(220, playerDamage() * 6, '#ffcf5a');
-      UI.toast(T('second_life'), '#ffcf5a'); Sound.play('level');
+      UI.toast(T('second_life'), '#ffcf5a'); Sound.play('revive');
     } else startDying();
   }
 }
 
 function novaBlast(radius, dmg, col) {
   if (M.secret && d2((M.secret.ex + 0.5) * TILE, (M.secret.ey + 0.5) * TILE, P.x, P.y) < radius * radius) knockWall(3);
-  FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: radius, t: 0, life: 0.4, col });
+  FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: radius, t: 0, life: 0.4, col }); Sound.play('nova');
   particles(P.x, P.y, col, 26, radius * 1.4, 0.4, 3, true);
   for (const e of E) {
     if (e.dead) continue;
@@ -384,7 +393,7 @@ function bossDefeated(e) {
     dropPickup('heart', e.x, e.y, 30);
     dropPickup('item', e.x, e.y, randomItem(R.floor + 1, luck() + 1, 1));
     M.stairsOpen = true; UI.setBoss(null);
-    shake(12); vibrate(120); Sound.play('boom');
+    shake(12); vibrate(120); Sound.play('boom'); Save.beasts = Save.beasts || {}; if (!Save.beasts[e.def.k]) { Save.beasts[e.def.k] = 1; setTimeout(() => UI.toast(T('beast_new'), '#f2e2b0', 2600), 1500); }
     FX.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: 260, t: 0, life: 0.6, col: e.d.col });
     UI.toast(L(e.name) + ' ' + L(e.def.won) + '! ' + T('stairs_open'), '#ffcf5a', 3000);
     Save.stats.minis = (Save.stats.minis || 0) + 1; persist();
@@ -399,7 +408,8 @@ function bossDefeated(e) {
   M.chests.push({ x: e.x, y: e.y + 50, open: false, boss: true });
   for (const o of E) if (!o.dead && !o.boss) { killEnemy(o); }
   EB = [];
-  shake(18); vibrate(200); Sound.play('boom');
+  shake(18); vibrate(200); Sound.play('boom'); setTimeout(() => Sound.play('bell'), 900);
+  { const bk = BOSS_ORDER[e.bi]; Save.beasts = Save.beasts || {}; if (!Save.beasts[bk]) { Save.beasts[bk] = 1; setTimeout(() => UI.toast(T('beast_new'), '#f2e2b0', 2600), 5600); } }
   FX.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: 400, t: 0, life: 0.8, col: e.d.col });
   UI.setBoss(null);
   UI.toast(L(e.name) + ' ' + L(e.def.won) + '!', '#ffcf5a', 3000);
@@ -477,8 +487,13 @@ function update(dt) {
   updatePickups(dt);
   updateObjects(dt);
   updateFx(dt);
-  cam.x += (P.x - cam.x) * Math.min(1, dt * 8);
-  cam.y += (P.y - cam.y) * Math.min(1, dt * 8);
+  // біля боса камера трохи зсувається до нього, щоб він був видний цілком
+  const cb = (M.boss || isMiniFloor(R.floor)) && E.find(e => e.boss && !e.dead && e.aggro);
+  let ox = 0, oy = 0;
+  if (cb) { const bx = cb.x - P.x, by = cb.y - (cb.mini ? 60 : 110) - P.y, l = Math.hypot(bx, by); if (l < 420) { ox = clamp(bx * 0.4, -60, 60); oy = clamp(by * 0.5, -130, 90); } }
+  G.camOx = (G.camOx || 0) + (ox - (G.camOx || 0)) * Math.min(1, dt * 2.5); G.camOy = (G.camOy || 0) + (oy - (G.camOy || 0)) * Math.min(1, dt * 2.5);
+  cam.x += (P.x + G.camOx - cam.x) * Math.min(1, dt * 8);
+  cam.y += (P.y + G.camOy - cam.y) * Math.min(1, dt * 8);
   checkLevelUps();
   if (R.victoryAt && R.time >= R.victoryAt && G.state === 'play') { R.victoryAt = 0; G.state = 'victory'; UI.showVictory(); }
 }
@@ -506,7 +521,12 @@ function updatePlayer(dt) {
   if (Math.abs(mx) > 0.1) P.face = mx > 0 ? 1 : -1;
   P.moving = ml > 0.1;
   P.idleT = P.moving ? 0 : (P.idleT || 0) + dt;
+  // серцебиття, коли здоров'я обмаль
+  if (P.hp / P.maxHp < 0.3) { P.beatT = (P.beatT || 0) - dt; if (P.beatT <= 0) { P.beatT = 0.55 + P.hp / P.maxHp * 1.6; Sound.play('heart'); } }
+  worldSounds(dt);
   if (P.moving) {
+    P.stepT = (P.stepT || 0) - dt * (spd / 150);
+    if (P.stepT <= 0 && P.dashT <= 0) { P.stepT = 0.33; Sound.play('step_' + (tile === 2 && !(hz && hz.kind === 'quicksand') ? 'water' : (BIOME_SND[M.biome.id] || BIOME_SND.thresholds)[1]), { v: tile === 2 ? 0.5 : 0.32 }); }
     P.walk += dt * 10;
     P.dir = Math.abs(my) > Math.abs(mx) * 1.1 ? (my < 0 ? 'back' : 'front') : 'side';
     if (tile === 2 && Math.random() < 0.15) particles(P.x, P.y + 10, hz && hz.kind === 'blood' ? '#c01830' : hz && hz.kind === 'quicksand' ? '#8a7040' : '#7ab8e0', 2, 40, 0.3, 2);
@@ -519,13 +539,20 @@ function updatePlayer(dt) {
   if (P.regen) P.hp = Math.min(P.maxHp, P.hp + P.regen * dt);
   if (input.dash) { input.dash = false; dash(mx, my); }
 }
+// Далекі звуки локації: вода, вогонь, вітер, шепіт
+const WORLD_SND = { thresholds: ['wind', 'step_stone', 'bell'], roots: ['wind', 'roots', 'wings'], crystal: ['crystal', 'wind'], crypts: ['water', 'wave', 'wind'], ossuary: ['hurt_bone', 'souls', 'wind'],
+  forge: ['fire', 'metal_slam', 'lava'], whisper: ['souls', 'void', 'wind'], blood: ['blood', 'souls', 'heart'], citadel: ['wind', 'thunder', 'zap'], abyss: ['void', 'souls', 'quake'] };
+function worldSounds(dt) {
+  G.wsT = (G.wsT == null ? 5 : G.wsT) - dt; if (G.wsT > 0 || M.boss) return;
+  G.wsT = rand(7, 16); const l = WORLD_SND[M.biome.id]; if (l) Sound.play(l[(Math.random() * l.length) | 0], { v: 0.22, r: rand(0.7, 0.95), pan: rand(-0.7, 0.7) });
+}
 function lavaBurn() {
   if (G.god || G.state !== 'play') return;
   const d = P.maxHp * 0.035 + R.floor * 0.3;
   P.hp -= d; R.hitFloor = true; P.burnT2 = 0.6;
   addNum(P.x, P.y - 20, Math.round(d), '#ff8a2a'); particles(P.x, P.y + 8, '#ff7a1a', 6, 80, 0.4, 3, true);
-  Sound.play('hurt'); vibrate(20);
-  if (P.hp <= 0) { if (P.revives > 0) { P.revives--; P.hp = P.maxHp * 0.5; P.inv = 2.5; UI.toast(T('second_life'), '#ffcf5a'); } else startDying(); }
+  Sound.play('lava'); Sound.play('hurt_' + HERO_VOICE[P.hero], { v: 0.7 }); vibrate(20);
+  if (P.hp <= 0) { if (P.revives > 0) { P.revives--; P.hp = P.maxHp * 0.5; P.inv = 2.5; UI.toast(T('second_life'), '#ffcf5a'); Sound.play('revive'); } else startDying(); }
 }
 
 function dash(mx, my) {
@@ -591,7 +618,7 @@ function updateFire(dt) {
       splash: w.splash, kind: w.kind,
     });
   }
-  Sound.play(w.kind === 'arrow' ? 'bow' : 'shoot');
+  Sound.play({ bolt: 'cast_staff', orb: 'cast_orb', arrow: 'cast_bow', blade: 'cast_sickle' }[w.kind] || 'shoot', { v: 0.8 });
 }
 
 function updateOrbit(dt) {
@@ -603,7 +630,7 @@ function updateOrbit(dt) {
     const bx = P.x + Math.cos(a) * R0, by = P.y + Math.sin(a) * R0;
     for (const e of E) {
       if (e.dead || (e.orbCd || 0) > G.t) continue;
-      if (d2(bx, by, e.x, e.y) < (e.r + 10) ** 2) { e.orbCd = G.t + 0.45; damageEnemy(e, dmg, false, Math.cos(a) * 120, Math.sin(a) * 120); }
+      if (d2(bx, by, e.x, e.y) < (e.r + 10) ** 2) { e.orbCd = G.t + 0.45; damageEnemy(e, dmg, false, Math.cos(a) * 120, Math.sin(a) * 120, 'hit_blade'); }
     }
   }
 }
@@ -638,7 +665,7 @@ function updateEnemies(dt) {
     if (e.slow > 0) e.slow -= dt;
     if (e.burnT > 0) {
       e.burnT -= dt; e.burnTick -= dt;
-      if (e.burnTick <= 0) { e.burnTick = 0.5; damageEnemy(e, e.burnD * 0.5, false); particles(e.x, e.y - 6, '#ff8a2a', 3, 40, 0.4, 2, true); if (e.dead) continue; }
+      if (e.burnTick <= 0) { e.burnTick = 0.5; damageEnemy(e, e.burnD * 0.5, false, 0, 0, 'burn'); particles(e.x, e.y - 6, '#ff8a2a', 3, 40, 0.4, 2, true); if (e.dead) continue; }
     }
     // відкидання
     if (e.kx || e.ky) {
@@ -650,7 +677,8 @@ function updateEnemies(dt) {
     if (!e.aggro) {
       if ((e.boss && !e.mini && dist < 600) || (e.mini && dist < 380 && los(e.x, e.y, P.x, P.y)) || (dist < 330 && (e.d.phase || los(e.x, e.y, P.x, P.y)))) {
         e.aggro = true;
-        if (e.boss) { UI.setBoss(e); Sound.play('roar'); shake(12); vibrate(150); }
+        if (e.boss) { UI.setBoss(e); Sound.play(mobSnd(e)[4]); shake(12); vibrate(150); }
+        else if (Math.random() < 0.35) Sound.at('hurt_' + mobSnd(e)[0], e.x, e.y, 0.5, 0.75);
       } else {
         // блукання
         e.wt -= dt;
@@ -661,9 +689,9 @@ function updateEnemies(dt) {
     }
     if (e.boss) { updateBoss(e, dt, dx, dy, dist); continue; }
     if (e.d.flee) {
-      if (!e.seen) { e.seen = true; UI.toast(T('gold_rat'), '#ffd23f', 1800); }
+      if (!e.seen) { e.seen = true; UI.toast(T('gold_rat'), '#ffd23f', 1800); Sound.play('squeak'); }
       e.ttl -= dt;
-      if (e.ttl <= 0) { e.dead = true; particles(e.x, e.y, '#ffd23f', 20, 140, 0.6, 3, true); UI.toast(T('gold_rat_gone'), '#c8b070', 1800); continue; }
+      if (e.ttl <= 0) { e.dead = true; particles(e.x, e.y, '#ffd23f', 20, 140, 0.6, 3, true); UI.toast(T('gold_rat_gone'), '#c8b070', 1800); Sound.play('laugh', { v: 0.6, r: 1.4 }); continue; }
       const fx = -dx / dist + Math.sin(G.t * 3 + e.bob) * 0.6, fy = -dy / dist + Math.cos(G.t * 2.3 + e.bob) * 0.6;
       if (moveEnt(e, fx * e.spd * dt, fy * e.spd * dt)) { e.bob += 1.7; }
       if (Math.random() < 0.3) PT.push({ x: e.x, y: e.y + 4, vx: 0, vy: -20, t: 0, life: 0.4, col: '#ffd23f', size: 2, glow: true });
@@ -689,11 +717,11 @@ function updateEnemies(dt) {
         const a = Math.atan2(dy, dx), sp2 = d.ranged.spread || 1;
         if (d.ranged.radial) { for (let i = 0; i < d.ranged.radial; i++) enemyShoot(e, a + i * Math.PI * 2 / d.ranged.radial, d.ranged.spd, d.ranged.color, e.dmg * 0.8); }
         else for (let i = 0; i < sp2; i++) { const b = enemyShoot(e, a + (i - (sp2 - 1) / 2) * 0.22, d.ranged.spd, d.ranged.color, e.dmg * 0.9); if (d.ranged.slow) b.slow = true; }
-        Sound.play('enemyShot'); e.atkT = 0.4;
+        Sound.at(mobSnd(e)[2] || 'bolt_dark', e.x, e.y, 0.8); e.atkT = 0.4;
         e.shots++;
         if (d.teleport && e.shots % 2 === 0) {
           const p = randomFloorNear(P.x, P.y, 140, 240);
-          if (p) { particles(e.x, e.y, '#ff4ad2', 14, 120, 0.4, 3, true); e.x = p.x; e.y = p.y; particles(e.x, e.y, '#ff4ad2', 14, 120, 0.4, 3, true); }
+          if (p) { particles(e.x, e.y, '#ff4ad2', 14, 120, 0.4, 3, true); e.x = p.x; e.y = p.y; particles(e.x, e.y, '#ff4ad2', 14, 120, 0.4, 3, true); Sound.at('teleport', e.x, e.y, 0.7); }
         }
       }
     }
@@ -701,18 +729,18 @@ function updateEnemies(dt) {
       if (e.st === 'fuse') {
         e.stT -= dt; sp = 0; e.flash = (e.stT * 10 | 0) % 2 ? 0.05 : 0;
         if (e.stT <= 0) { explode(e, true); continue; }
-      } else if (dist < 46) { e.st = 'fuse'; e.stT = 0.55; }
+      } else if (dist < 46) { e.st = 'fuse'; e.stT = 0.55; Sound.at('fuse', e.x, e.y); }
     }
     if (d.charge) {
-      if (e.st === 'wind') { e.stT -= dt; sp = 0; e.ox = rand(-2, 2); if (e.stT <= 0) { e.st = 'charge'; e.stT = 0.55; } }
+      if (e.st === 'wind') { e.stT -= dt; sp = 0; e.ox = rand(-2, 2); if (e.stT <= 0) { e.st = 'charge'; e.stT = 0.55; Sound.at('charge', e.x, e.y); } }
       else if (e.st === 'charge') {
         e.stT -= dt; e.ox = 0;
-        if (moveEnt(e, e.cx * 400 * dt, e.cy * 400 * dt)) { e.st = ''; e.cd = 3; shake(5); particles(e.x, e.y, '#8a7a6a', 10, 100, 0.5, 4); }
+        if (moveEnt(e, e.cx * 400 * dt, e.cy * 400 * dt)) { e.st = ''; e.cd = 3; shake(5); Sound.at('quake', e.x, e.y, 0.6); particles(e.x, e.y, '#8a7a6a', 10, 100, 0.5, 4); }
         if (e.stT <= 0) { e.st = ''; e.cd = 3.5; }
         sp = 0;
         if (Math.random() < 0.6) particles(e.x, e.y + 10, '#5a5048', 1, 30, 0.5, 4);
       } else if (e.cd <= 0 && dist < 240 && los(e.x, e.y, P.x, P.y)) {
-        e.st = 'wind'; e.stT = 0.6; e.cx = dx / dist; e.cy = dy / dist;
+        Sound.at('windup', e.x, e.y); e.st = 'wind'; e.stT = 0.6; e.cx = dx / dist; e.cy = dy / dist;
         FX.push({ k: 'line', x: e.x, y: e.y, x2: e.x + e.cx * 220, y2: e.y + e.cy * 220, t: 0, life: 0.6, col: '#ff4a3a' });
       }
     }
@@ -723,6 +751,9 @@ function updateEnemies(dt) {
       if (d.fly && solidAt(e.x, e.y) && !wallAt(e.x, e.y)) e.overVoid = true; else e.overVoid = false;
     }
     if (Math.abs(dx) > 2) e.face = dx > 0 ? 1 : -1;
+    if (d.fly && dist < 260 && Math.random() < dt * 0.9 && mobSnd(e)[0] === 'beast') Sound.at('wings', e.x, e.y, 0.5);
+    // замах перед ударом впритул
+    if (!d.explode && dist < e.r + P.r + 26 && !(e.swT > G.t)) { e.swT = G.t + 1.3; e.atkT = 0.4; Sound.at(mobSnd(e)[1] === 'swing' ? 'swing' : 'windup', e.x, e.y, 0.5, 1.15); }
     if (dist < e.r + P.r && e.hitCd <= 0 && !(d.explode) && e.dmg > 0) { e.hitCd = 0.8; e.atkT = 0.4; hurtPlayerFn(e.dmg, e); }
   }
   // розштовхування
@@ -745,7 +776,7 @@ function updateEnemies(dt) {
 function updateBoss(e, dt, dx, dy, dist) {
   const def = e.def, ang = Math.atan2(dy, dx);
   if (e.hurtT > 0) e.hurtT -= dt; if (e.anim) e.anim.t += dt; if (e.mvT > 0) e.mvT -= dt;
-  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; e.anim = { k: 'special', t: 0, d: 1.1 }; UI.toast(T('boss_rage'), '#ff5a5a'); Sound.play('roar'); shake(10); }
+  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; e.anim = { k: 'rage', t: 0, d: 1.3 }; UI.toast(T('boss_rage'), '#ff5a5a'); Sound.play(mobSnd(e)[4]); Sound.at(mobSnd(e)[3], e.x, e.y); shake(10); }
   const rate = e.phase2 ? 0.7 : 1, slowM = e.slow > 0 ? 0.7 : 1, shot = def.shot;
   const mv = (sp) => { e.mvT = 0.15; e.mvx = dx / dist; e.mvy = dy / dist; if (def.fly) { e.x += dx / dist * sp * dt; e.y += dy / dist * sp * dt; } else moveEnt(e, dx / dist * sp * dt, dy / dist * sp * dt); };
   const b = e.busy;
@@ -755,23 +786,23 @@ function updateBoss(e, dt, dx, dy, dist) {
       const k = Math.min(1, b.t / 0.75);
       e.x = b.x0 + (b.x1 - b.x0) * k; e.y = b.y0 + (b.y1 - b.y0) * k; e.z = Math.sin(k * Math.PI) * 120;
       if (k >= 1) {
-        e.busy = null; e.z = 0; shake(14); vibrate(80); Sound.play('boom');
+        e.busy = null; e.z = 0; shake(14); vibrate(80); Sound.at('quake', e.x, e.y); Sound.at(mobSnd(e)[1], e.x, e.y); bossFx(e, e.x, e.y + 10, 200);
         FX.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: 110, t: 0, life: 0.4, col: def.col });
         particles(e.x, e.y, def.col, 30, 220, 0.6, 4);
         if (d2(P.x, P.y, e.x, e.y) < (110 + P.r) ** 2) hurtPlayerFn(e.dmg * 1.5, e);
         const n = e.phase2 ? 14 : 10; for (let i = 0; i < n; i++) enemyShoot(e, i * Math.PI * 2 / n, 160, shot, e.dmg * 0.7);
         for (let q = 0; q < 20 && collides(e.x, e.y, e.r * 0.6, def.fly); q++) { e.x += (P.x - e.x) * 0.1; e.y += (P.y - e.y) * 0.1; }
       }
-    } else if (b.k === 'wind') { e.ox = rand(-2, 2); if (b.t >= 0.6) { e.busy = { k: 'charge', t: 0, cx: b.cx, cy: b.cy }; e.ox = 0; } }
+    } else if (b.k === 'wind') { e.ox = rand(-2, 2); if (b.t >= 0.6) { e.busy = { k: 'charge', t: 0, cx: b.cx, cy: b.cy }; e.ox = 0; Sound.at('charge', e.x, e.y); Sound.at(mobSnd(e)[1], e.x, e.y); } }
     else if (b.k === 'charge') {
       const hit = def.fly ? false : moveEnt(e, b.cx * 430 * dt, b.cy * 430 * dt);
       if (def.fly) { e.x += b.cx * 430 * dt; e.y += b.cy * 430 * dt; }
       if (Math.random() < 0.6) particles(e.x, e.y + e.r * 0.6, def.col, 1, 30, 0.5, 4);
-      if (hit || b.t > 0.7) { e.busy = null; if (hit) { shake(8); for (let i = 0; i < 8; i++) enemyShoot(e, i * Math.PI / 4, 150, shot, e.dmg * 0.6); } }
+      if (hit || b.t > 0.7) { e.busy = null; if (hit) { shake(8); Sound.at('quake', e.x, e.y); for (let i = 0; i < 8; i++) enemyShoot(e, i * Math.PI / 4, 150, shot, e.dmg * 0.6); } }
     } else if (b.k === 'spiral') {
       e.ang += dt * (e.phase2 ? 4.2 : 3.2);
       const tick = (b.t * 10) | 0;
-      if (tick !== b.last) { b.last = tick; const arms = e.phase2 ? 4 : 3; for (let i = 0; i < arms; i++) enemyShoot(e, e.ang + i * Math.PI * 2 / arms, 150, shot, e.dmg * 0.6); }
+      if (tick !== b.last) { b.last = tick; if (tick % 3 === 0) Sound.at(mobSnd(e)[2], e.x, e.y, 0.6); const arms = e.phase2 ? 4 : 3; for (let i = 0; i < arms; i++) enemyShoot(e, e.ang + i * Math.PI * 2 / arms, 150, shot, e.dmg * 0.6); }
       mv(25 * slowM);
       if (b.t >= 3) e.busy = null;
     }
@@ -786,16 +817,23 @@ function updateBoss(e, dt, dx, dy, dist) {
     }
   }
   e.face = dx > 0 ? 1 : -1;
-  if (dist < e.r + P.r && e.hitCd <= 0 && (e.z || 0) < 20) { e.hitCd = 0.9; hurtPlayerFn(e.dmg, e); }
+  if (dist < e.r + P.r && e.hitCd <= 0 && (e.z || 0) < 20) { e.hitCd = 0.9; Sound.at('swing', e.x, e.y, 0.9, 0.75); Sound.at(mobSnd(e)[1], e.x, e.y); if (!(e.anim && e.anim.t < e.anim.d)) e.anim = { k: 'attack1', t: 0, d: 0.6 }; hurtPlayerFn(e.dmg, e); }
 }
 const BOSS_ANIM_OF = { aim: 'attack1', charge: 'attack1', jump: 'attack1', radial: 'attack2', web: 'attack2', teleport: 'attack2', summon: 'special', rain: 'special', spiral: 'special' };
+// Намальований ефект із аркуша боса
+function bossFx(e, x, y, sz) {
+  const fr = bossFxFrames(e); if (!fr || !fr.length) return;
+  FX.push({ k: 'bfx', img: 'ba_' + enemyArt(e).ba, f: fr[(Math.random() * fr.length) | 0], x, y, sz, t: 0, life: 0.55 });
+}
 function bossPattern(e, k, ang, shot) {
-  const def = e.def;
+  const def = e.def, snd = mobSnd(e);
+  Sound.at({ aim: snd[2], web: snd[2], radial: snd[3], summon: 'spell', jump: 'windup', charge: 'windup', spiral: snd[3], teleport: 'teleport', rain: snd[3] }[k] || snd[2], e.x, e.y);
+  if (k === 'summon' || k === 'jump') Sound.at(snd[4], e.x, e.y, 0.5, 1.15);
   e.anim = { k: BOSS_ANIM_OF[k] || 'attack1', t: 0, d: k === 'jump' ? 0.75 : k === 'spiral' ? 1.2 : BOSS_ANIM_OF[k] === 'special' ? 0.9 : 0.6 };
   if (k === 'radial') {
     const n = e.phase2 ? 20 : 14, off = Math.random();
     for (let i = 0; i < n; i++) enemyShoot(e, (i + off) * Math.PI * 2 / n, 165, shot, e.dmg * 0.8);
-    Sound.play('enemyShot');
+    bossFx(e, e.x, e.y + 14, 190);
   } else if (k === 'aim') {
     const n = e.phase2 ? 5 : 3; for (let i = 0; i < n; i++) enemyShoot(e, ang + (i - (n - 1) / 2) * 0.18, 240, shot, e.dmg * 0.7);
   } else if (k === 'web') {
@@ -815,17 +853,18 @@ function bossPattern(e, k, ang, shot) {
     e.busy = { k: 'spiral', t: 0, last: -1 };
   } else if (k === 'teleport') {
     const p = randomFloorNear(P.x, P.y, 130, 210);
-    if (p) { particles(e.x, e.y, def.col, 30, 160, 0.5, 4, true); e.x = p.x; e.y = p.y; particles(e.x, e.y, def.col, 30, 160, 0.5, 4, true); Sound.play('zap'); }
+    if (p) { particles(e.x, e.y, def.col, 30, 160, 0.5, 4, true); e.x = p.x; e.y = p.y; particles(e.x, e.y, def.col, 30, 160, 0.5, 4, true); }
   } else if (k === 'rain') {
     const n = e.phase2 ? 9 : 6;
     for (let i = 0; i < n; i++) {
       const a = Math.random() * 6.28, d = i === 0 ? 0 : rand(40, 170);
-      FX.push({ k: 'tele', x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, r: 52, t: -i * 0.08, life: 0.95, col: def.col, boom: e.dmg * 1.1 });
+      FX.push({ k: 'tele', x: P.x + Math.cos(a) * d, y: P.y + Math.sin(a) * d, r: 52, t: -i * 0.08, life: 0.95, col: def.col, boom: e.dmg * 1.1, own: e, snd: snd[3] });
     }
   }
 }
 
 function splashHit(b, skip) {
+  Sound.at('hit_orb', b.x, b.y, 0.9, 0.85);
   FX.push({ k: 'spr', n: HERO_FX[P.hero].big, x: b.x, y: b.y, t: 0, life: 0.35, sz: b.splash * 1.5, rot: 0 });
   FX.push({ k: 'ring', x: b.x, y: b.y, r: 6, max: b.splash, t: 0, life: 0.25, col: P.color });
   particles(b.x, b.y, P.color, 10, 160, 0.35, 3, true);
@@ -848,8 +887,8 @@ function updateBullets(dt) {
         const sp = Math.hypot(b.vx, b.vy) || 1;
         damageEnemy(e, b.dmg, b.crit, b.vx / sp * 90, b.vy / sp * 90);
         particles(b.x, b.y, P.color, 4, 90, 0.25, 2, true);
-        if (P.burn && Math.random() < P.burn) { e.burnT = 3; e.burnD = playerDamage() * 0.5; }
-        if (P.frost && Math.random() < P.frost) { e.slow = 2; particles(e.x, e.y, '#9fe6ff', 6, 60, 0.4, 2, true); }
+        if (P.burn && Math.random() < P.burn) { if (!(e.burnT > 0)) Sound.at('fire', e.x, e.y, 0.35); e.burnT = 3; e.burnD = playerDamage() * 0.5; }
+        if (P.frost && Math.random() < P.frost) { if (!(e.slow > 0)) Sound.at('ice', e.x, e.y, 0.45); e.slow = 2; particles(e.x, e.y, '#9fe6ff', 6, 60, 0.4, 2, true); }
         if (P.chain && Math.random() < P.chain) chainLightning(e, playerDamage() * 0.6);
         if (b.splash) splashHit(b, e);
         if (b.bounce > 0) {
@@ -866,7 +905,7 @@ function updateBullets(dt) {
   for (const b of EB) {
     b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
     if (b.life <= 0 || wallAt(b.x, b.y)) { b.dead = true; continue; }
-    if (d2(b.x, b.y, P.x, P.y) < (b.r + P.r * 0.7) ** 2) { b.dead = true; if (b.slow && P.inv <= 0) P.slowT = 1.5; hurtPlayerFn(b.dmg, null); }
+    if (d2(b.x, b.y, P.x, P.y) < (b.r + P.r * 0.7) ** 2) { b.dead = true; if (b.slow && P.inv <= 0) { P.slowT = 1.5; Sound.play('freeze_step'); } hurtPlayerFn(b.dmg, null); }
   }
   EB = EB.filter(b => !b.dead);
 }
@@ -893,21 +932,21 @@ function collect(p) {
     case 'xp': gainXp(p.v); Sound.play('xp', R.combo); break;
     case 'coin': { const v = Math.ceil(p.v * P.coinMul); R.coins += v; Sound.play('coin'); addNum(P.x, P.y - 24, '+' + v, '#ffd23f'); break; }
     case 'heart': P.hp = Math.min(P.maxHp, P.hp + p.v); Sound.play('heal'); addNum(P.x, P.y - 24, '+' + p.v, '#5aff8a'); particles(P.x, P.y, '#5aff8a', 10, 80, 0.5, 3, true); break;
-    case 'soul': R.souls += p.v; Sound.play('pick'); addNum(P.x, P.y - 24, T('souls_plus', p.v), '#7ae8ff'); break;
+    case 'soul': R.souls += p.v; Sound.play('soul'); addNum(P.x, P.y - 24, T('souls_plus', p.v), '#7ae8ff'); break;
     case 'buff': applyBuff(p.v); break;
     case 'item': gainItem(p.v); break;
   }
 }
 function gainItem(it) {
   R.items++; Save.stats.items++;
-  Sound.play('chest'); vibrate(25);
+  Sound.play(it.set ? 'set_item' : 'item'); vibrate(25);
   if (P.bag.length >= 16) {
     const v = itemValue(it); R.coins += v;
     UI.toast(T('bag_full', v), '#ffd23f', 2200); return;
   }
   P.bag.push(it); P.newItems++;
   UI.toast(T('item_found', itemName(it)) + (it.set ? ' ✦' : ''), itemColor(it), 2400);
-  if (it.set) { Sound.play('level'); FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: 90, t: 0, life: 0.5, col: SET_COLOR }); }
+  if (it.set) { FX.push({ k: 'ring', x: P.x, y: P.y, r: 10, max: 90, t: 0, life: 0.5, col: SET_COLOR }); }
   if (!Save.gearTip) { Save.gearTip = true; persist(); setTimeout(() => UI.toast(T('tut_gear'), '#c9b8ff', 3600), 1600); }
 }
 
@@ -921,7 +960,7 @@ function applyBuff(k) {
   const b = BUFFS[k];
   if (k === 'shield') { P.shield = 3; P.buffs.shield = 1; Sound.play('shield'); }
   else if (k === 'bomb') { novaBlast(300, 60 + R.floor * 12, '#ff9a3a'); Sound.play('boom'); shake(12); }
-  else { P.buffs[k] = b.t; Sound.play('pick'); }
+  else { P.buffs[k] = b.t; Sound.play('potion'); }
   UI.toast(L(b.n) + ' · ' + L(b.d), b.col, 1800);
   vibrate(20);
 }
@@ -946,7 +985,7 @@ function updateObjects(dt) {
     R.ghostSeen = true;
     FX.push({ k: 'ghost', x: P.x + 46, y: P.y - 6, t: 0, life: 7 });
     UI.toast(L(LORE.whispers[(Math.random() * LORE.whispers.length) | 0]), '#c8dcff', 6500);
-    Sound.play('zap'); unlockAch('patience');
+    Sound.play('souls'); unlockAch('patience');
   }
   if (M.stairsOpen && G.fadeDir === 0 && d2(M.stairs.x, M.stairs.y, P.x, P.y) < 20 * 20) descend();
 }
@@ -954,13 +993,13 @@ function doAction() {
   if (G.state !== 'play' || !G.act) return;
   if (G.act.k === 'shrine') useShrine();
   else if (G.act.k === 'wall') knockWall(1);
-  else if (G.act.k === 'sign') { M.sign.read = true; Sound.play('pick'); unlockAch('creator'); UI.note('Mikadorian', L(LORE.devNote)); }
+  else if (G.act.k === 'sign') { M.sign.read = true; Sound.play('scroll'); unlockAch('creator'); UI.note('Mikadorian', L(LORE.devNote)); }
 }
 function knockWall(power) {
   const sc = M.secret; if (!sc || M.t[sc.ey * MW + sc.ex] !== 5) return;
   const x = (sc.ex + 0.5) * TILE, y = (sc.ey + 0.5) * TILE;
   sc.hits = (sc.hits || 0) + power;
-  particles(x, y, M.biome.wall.face, 10, 120, 0.5, 3); Sound.play('hit'); shake(4); vibrate(25);
+  particles(x, y, M.biome.wall.face, 10, 120, 0.5, 3); Sound.play('knock'); shake(4); vibrate(25);
   if (sc.hits >= 3) {
     M.t[sc.ey * MW + sc.ex] = 1;
     for (let y = sc.cy - 2; y <= sc.cy + 2; y++) for (let x2 = sc.cx - 2; x2 <= sc.cx + 2; x2++) M.t[y * MW + x2] = 1;
@@ -970,7 +1009,7 @@ function knockWall(power) {
     if (M.secretScroll) M.secretScroll.hidden = false;
     M.lights.push({ x: (sc.cx + 0.5) * TILE, y: (sc.cy - 1.5) * TILE, k: 'candle', ph: 1 });
     renderMap(M); ffTile = -1;
-    particles(x, y, '#c8b8a0', 30, 200, 0.8, 4); Sound.play('boom'); shake(10);
+    particles(x, y, '#c8b8a0', 30, 200, 0.8, 4); Sound.play('die_stone'); Sound.play('quake'); shake(10);
     UI.toast(T('secret_found'), '#ffd27a', 2600); unlockAch('secret_room');
   }
 }
@@ -978,7 +1017,7 @@ function takeSecretScroll() {
   M.secretScroll.taken = true;
   const n = Save.secretLore || 0; if (n >= LORE.secrets.length) return;
   Save.secretLore = n + 1; persist();
-  Sound.play('level'); particles(M.secretScroll.x, M.secretScroll.y, '#ffd27a', 26, 140, 0.7, 3, true);
+  Sound.play('scroll'); Sound.play('shrine', { v: 0.6 }); particles(M.secretScroll.x, M.secretScroll.y, '#ffd27a', 26, 140, 0.7, 3, true);
   UI.toast(T('secret_scroll', L(LORE.secrets[n].t)), '#ffd27a', 3400);
 }
 
@@ -987,7 +1026,7 @@ function takeScroll() {
   if (Save.lore >= LORE.scrolls.length) return;
   const sc = LORE.scrolls[Save.lore];
   Save.lore++; persist();
-  Sound.play('pick'); vibrate(20);
+  Sound.play('scroll'); vibrate(20);
   particles(M.scroll.x, M.scroll.y, '#f2e2b0', 20, 120, 0.6, 3, true);
   UI.toast(T('scroll_found', L(sc.t)), '#f2e2b0', 3000);
 }
@@ -1001,7 +1040,7 @@ function useShrine() {
   if (R.coins < cost) { UI.toast(T('need_coins', cost), '#ff7a7a', 1500); Sound.play('deny'); return; }
   R.coins -= cost; sh.uses = (sh.uses || 0) + 1; if (sh.uses >= 3) sh.used = true;
   particles(sh.x, sh.y, '#c98bff', 40, 180, 0.8, 3, true);
-  Sound.play('level');
+  Sound.play('shrine');
   UI.openChoice(T('shrine_title') + (sh.used ? '' : T('shrine_left', 3 - sh.uses)), rollPerks(3, 2.5 + luck() * 0.4), 1);
 }
 
@@ -1009,7 +1048,7 @@ function openChest(c) {
   c.open = true;
   if (!c.boss && !c.secret && R.floor >= 3 && Math.random() < 0.07) {
     const m = makeEnemy('mimic', c.x, c.y, false); m.aggro = true; E.push(m);
-    c.gone = true; Sound.play('roar'); shake(8); vibrate(80);
+    c.gone = true; Sound.play('laugh'); Sound.play('bite'); shake(8); vibrate(80);
     UI.toast(T('mimic'), '#ff6a5a', 1800); unlockAch('mimic');
     return;
   }
@@ -1044,13 +1083,13 @@ function updateFx(dt) {
   for (const f of FX) {
     f.t += dt;
     if (f.boom && !f.done && f.t >= f.life) {
-      f.done = true; particles(f.x, f.y, f.col, 14, 160, 0.4, 3, true); shake(4);
+      f.done = true; particles(f.x, f.y, f.col, 14, 160, 0.4, 3, true); shake(4); Sound.at(f.snd || 'boom', f.x, f.y, 0.8); Sound.at('boom', f.x, f.y, 0.35, 1.3); if (f.own) bossFx(f.own, f.x, f.y + 8, 120);
       FX.push({ k: 'ring', x: f.x, y: f.y, r: 6, max: f.r, t: 0, life: 0.25, col: f.col });
       if (G.state === 'play' && d2(P.x, P.y, f.x, f.y) < (f.r + P.r * 0.6) ** 2) hurtPlayerFn(f.boom, null);
     }
     if (f.k === 'cloud' && G.state === 'play') {
       f.tick -= dt;
-      if (f.tick <= 0 && d2(P.x, P.y, f.x, f.y) < f.r * f.r) { f.tick = 0.5; if (P.inv <= 0) { P.hp -= f.dmg; R.hitFloor = true; addNum(P.x, P.y - 20, Math.round(f.dmg), '#b08ae0'); if (P.hp <= 0) hurtPlayerFn(0.01, null); } }
+      if (f.tick <= 0 && d2(P.x, P.y, f.x, f.y) < f.r * f.r) { f.tick = 0.5; if (P.inv <= 0) { P.hp -= f.dmg; R.hitFloor = true; addNum(P.x, P.y - 20, Math.round(f.dmg), '#b08ae0'); Sound.play('spores', { v: 0.5 }); if (P.hp <= 0) hurtPlayerFn(0.01, null); } }
     }
   }
   FX = FX.filter(f => f.t < f.life);
@@ -1060,7 +1099,7 @@ function updateFx(dt) {
 function startDying() {
   G.state = 'dying'; G.dying = 1.4;
   P.hp = 0;
-  Sound.play('death'); vibrate(300); shake(16);
+  Sound.play('death'); Sound.play('hurt_' + HERO_VOICE[P.hero], { r: 0.75 }); vibrate(300); shake(16);
   particles(P.x, P.y, '#c01830', 50, 200, 1, 4);
   particles(P.x, P.y, P.color, 30, 160, 1, 3, true);
 }
@@ -1072,7 +1111,7 @@ function finishRun(gaveUp) {
   Save.run = null;
   persist();
   G.state = 'dead';
-  Sound.music('calm');
+  Sound.music('calm'); Sound.amb('');
   UI.showDeath({ floor: R.floor, level: P.level, kills: R.kills, time: R.time, coins: R.coins, souls: R.souls, bonus: floorBonus, earned, gaveUp, items: R.items });
 }
 
@@ -1240,7 +1279,9 @@ function render() {
   }
   // кільця й блискавки
   for (const f of FX) {
-    if (f.k === 'spr') {
+    if (f.k === 'bfx') {
+      const im = ART.img[f.img], k = f.t / f.life; if (im) { const s = f.sz / Math.max(f.f[2], f.f[3]) * (0.75 + 0.35 * k); ctx.drawImage(im, f.f[0], f.f[1], f.f[2], f.f[3], f.x - f.f[2] * s / 2, f.y - f.f[3] * s * 0.8, f.f[2] * s, f.f[3] * s * 1); }
+    } else if (f.k === 'spr') {
       const k = f.t / f.life, fr = propFrame(f.n); if (!fr) continue;
       ctx.globalCompositeOperation = 'lighter';
       drawProp(f.n, f.x, f.y, f.sz / Math.max(fr[2], fr[3]) * (0.7 + k * 0.5), f.rot || 0.0001, 1 - k * k);
@@ -1392,11 +1433,9 @@ function enemyArt(e) {
 }
 function drawEnemy(e, T) {
   const art = enemyArt(e), img = mobImg(art); if (!img) return;
-  const fh = art.ba && ART.img['ba_' + art.ba] ? bossAnimH(art) : mobHeight(art);
-  const targetH = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
-  const sc = targetH / fh;
+  const sc = e.boss ? bossSc(art, e.mini) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1) / mobHeight(art);
   const z = e.z || 0;
-  shadow(e.x, e.y + e.r * 0.8, e.r * (z ? Math.max(0.4, 1 - z / 200) : 1));
+  shadow(e.x, e.y + e.r * 0.8, e.r * (e.boss ? 1.5 : 1) * (z ? Math.max(0.4, 1 - z / 200) : 1));
   if (e.d.glow) { ctx.globalCompositeOperation = 'lighter'; drawGlow(e.d.glow, e.x, e.y, e.r * 2.4, 0.6); ctx.globalCompositeOperation = 'source-over'; }
   if (e.elite) { ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffb02a', e.x, e.y, e.r * 2.6, 0.35 + Math.sin(T * 4) * 0.1); ctx.globalCompositeOperation = 'source-over'; }
   if (e.boss) { ctx.globalCompositeOperation = 'lighter'; drawGlow(e.d.col, e.x, e.y, e.r * 3, 0.3); ctx.globalCompositeOperation = 'source-over'; }
@@ -1404,7 +1443,7 @@ function drawEnemy(e, T) {
   const yy = e.y + e.r * 0.9 - z;
   let flip = art.right ? e.face < 0 : e.face > 0;
   let f, sy = 1, sx = 1;
-  if (art.ba && P && ART.img['ba_' + art.ba]) { [f, flip] = bossPick(e, T); }
+  if (P && isAnimBoss(art)) { [f, flip] = bossPick(e, T); }
   else if (art.a) {
     const moving = (e.mvT || 0) > 0;
     let fr, k;
@@ -1443,7 +1482,7 @@ function drawEnemy(e, T) {
 // Загибель: анімація смерті або розпад у фіолетовий дим
 function drawCorpse(f, T) {
   const k = f.t / f.life, img = mobImg(f.art);
-  if (f.art.ba && ART.img['ba_' + f.art.ba]) {
+  if (isAnimBoss(f.art)) {
     const fr = bossAnimFrames(f.art, 'q', 'death'), fi = fr[Math.min(fr.length - 1, (k * 1.25 * fr.length) | 0)];
     drawFrame(ART.img['ba_' + f.art.ba], fi, f.x, f.y, f.sc, f.flip, k > 0.85 ? (1 - k) / 0.15 : 1);
   } else if (f.art.a) {
