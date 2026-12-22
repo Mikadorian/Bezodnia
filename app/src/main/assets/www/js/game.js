@@ -258,6 +258,7 @@ function damageEnemy(e, amount, crit, kx = 0, ky = 0) {
   if (e.dead) return;
   if (!e.boss && P.execute && (e.hp - amount) / e.maxHp < P.execute) amount = e.hp;
   e.hp -= amount; e.flash = 0.09; e.aggro = true;
+  if (e.boss && amount > e.maxHp * 0.025 && !(e.hurtCd > G.t)) { e.hurtT = 0.35; e.hurtCd = G.t + 1.6; }
   R.dmg += amount;
   if (!e.boss) { e.kx += kx; e.ky += ky; }
   if (P.leech) { const h = amount * P.leech; P.hp = Math.min(P.maxHp, P.hp + h); }
@@ -302,9 +303,9 @@ const luck = () => (Save.meta.luck || 0);
 
 function addCorpse(e) {
   if (!ART.img.mobs) return;
-  const art = enemyArt(e), fh = mobHeight(art);
+  const art = enemyArt(e), fh = art.ba && ART.img['ba_' + art.ba] ? bossAnimH(art) : mobHeight(art);
   const h = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
-  FX.push({ k: 'corpse', art, x: e.x, y: e.y + e.r * 0.9, sc: h / fh, h, flip: art.right ? e.face < 0 : e.face > 0, t: 0, life: art.a ? 0.9 : 0.5 });
+  FX.push({ k: 'corpse', art, x: e.x, y: e.y + e.r * 0.9, sc: h / fh, h, flip: art.ba ? P.x < e.x : art.right ? e.face < 0 : e.face > 0, t: 0, life: art.ba ? 2.4 : art.a ? 0.9 : 0.5 });
 }
 function sporeCloud(x, y, dmg) {
   FX.push({ k: 'cloud', x, y, r: 62, t: 0, life: 3, dmg: dmg * 0.35, tick: 0 });
@@ -743,9 +744,10 @@ function updateEnemies(dt) {
 
 function updateBoss(e, dt, dx, dy, dist) {
   const def = e.def, ang = Math.atan2(dy, dx);
-  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; UI.toast(T('boss_rage'), '#ff5a5a'); Sound.play('roar'); shake(10); }
+  if (e.hurtT > 0) e.hurtT -= dt; if (e.anim) e.anim.t += dt; if (e.mvT > 0) e.mvT -= dt;
+  if (!e.phase2 && e.hp < e.maxHp * 0.5) { e.phase2 = true; e.anim = { k: 'special', t: 0, d: 1.1 }; UI.toast(T('boss_rage'), '#ff5a5a'); Sound.play('roar'); shake(10); }
   const rate = e.phase2 ? 0.7 : 1, slowM = e.slow > 0 ? 0.7 : 1, shot = def.shot;
-  const mv = (sp) => { if (def.fly) { e.x += dx / dist * sp * dt; e.y += dy / dist * sp * dt; } else moveEnt(e, dx / dist * sp * dt, dy / dist * sp * dt); };
+  const mv = (sp) => { e.mvT = 0.15; e.mvx = dx / dist; e.mvy = dy / dist; if (def.fly) { e.x += dx / dist * sp * dt; e.y += dy / dist * sp * dt; } else moveEnt(e, dx / dist * sp * dt, dy / dist * sp * dt); };
   const b = e.busy;
   if (b) {
     b.t += dt;
@@ -786,8 +788,10 @@ function updateBoss(e, dt, dx, dy, dist) {
   e.face = dx > 0 ? 1 : -1;
   if (dist < e.r + P.r && e.hitCd <= 0 && (e.z || 0) < 20) { e.hitCd = 0.9; hurtPlayerFn(e.dmg, e); }
 }
+const BOSS_ANIM_OF = { aim: 'attack1', charge: 'attack1', jump: 'attack1', radial: 'attack2', web: 'attack2', teleport: 'attack2', summon: 'special', rain: 'special', spiral: 'special' };
 function bossPattern(e, k, ang, shot) {
   const def = e.def;
+  e.anim = { k: BOSS_ANIM_OF[k] || 'attack1', t: 0, d: k === 'jump' ? 0.75 : k === 'spiral' ? 1.2 : BOSS_ANIM_OF[k] === 'special' ? 0.9 : 0.6 };
   if (k === 'radial') {
     const n = e.phase2 ? 20 : 14, off = Math.random();
     for (let i = 0; i < n; i++) enemyShoot(e, (i + off) * Math.PI * 2 / n, 165, shot, e.dmg * 0.8);
@@ -1388,7 +1392,7 @@ function enemyArt(e) {
 }
 function drawEnemy(e, T) {
   const art = enemyArt(e), img = mobImg(art); if (!img) return;
-  const fh = mobHeight(art);
+  const fh = art.ba && ART.img['ba_' + art.ba] ? bossAnimH(art) : mobHeight(art);
   const targetH = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
   const sc = targetH / fh;
   const z = e.z || 0;
@@ -1400,7 +1404,8 @@ function drawEnemy(e, T) {
   const yy = e.y + e.r * 0.9 - z;
   let flip = art.right ? e.face < 0 : e.face > 0;
   let f, sy = 1, sx = 1;
-  if (art.a) {
+  if (art.ba && P && ART.img['ba_' + art.ba]) { [f, flip] = bossPick(e, T); }
+  else if (art.a) {
     const moving = (e.mvT || 0) > 0;
     let fr, k;
     if (e.atkT > 0) { fr = mobFrames(art, 'attack'); k = 1 - e.atkT / 0.4; if (art.a !== 'slime') flip = e.face < 0; }
@@ -1418,7 +1423,7 @@ function drawEnemy(e, T) {
   if (art.gold) { ctx.filter = 'sepia(1) saturate(4) brightness(1.3)'; }
   drawFrame(img, f, 0, 0, sc, flip, alpha);
   ctx.filter = 'none';
-  if (e.flash > 0) drawFrameFlash(img, f, 0, 0, sc, flip, e.boss ? 0.3 : 0.6);
+  if (e.flash > 0) drawFrameFlash(img, f, 0, 0, sc, flip, e.boss ? 0.15 : 0.6);
   ctx.restore();
   const topY = yy - f[3] * sc * 0.95;
   if (G.party && !e.d.phase) {
@@ -1438,7 +1443,10 @@ function drawEnemy(e, T) {
 // Загибель: анімація смерті або розпад у фіолетовий дим
 function drawCorpse(f, T) {
   const k = f.t / f.life, img = mobImg(f.art);
-  if (f.art.a) {
+  if (f.art.ba && ART.img['ba_' + f.art.ba]) {
+    const fr = bossAnimFrames(f.art, 'q', 'death'), fi = fr[Math.min(fr.length - 1, (k * 1.25 * fr.length) | 0)];
+    drawFrame(ART.img['ba_' + f.art.ba], fi, f.x, f.y, f.sc, f.flip, k > 0.85 ? (1 - k) / 0.15 : 1);
+  } else if (f.art.a) {
     const fr = mobFrames(f.art, 'death'), fi = fr[Math.min(fr.length - 1, (k * 1.6 * fr.length) | 0)];
     drawFrame(img, fi, f.x, f.y, f.sc, f.flip, k > 0.7 ? (1 - k) / 0.3 : 1);
   } else {

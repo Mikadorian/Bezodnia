@@ -6,6 +6,7 @@ const HERO_IDS = ['wanderer', 'witch', 'warden', 'shade'];
 
 function loadArt(done) {
   const files = ['mobs', 'bosses', 'props', 'tiles', 'ui'];
+  for (const b in ART_META.banim) files.push('ba_' + b);
   for (const h of HERO_IDS) files.push('hero_' + h, 'cloth_' + h, 'eq_' + h, 'set_' + h, 'por_' + h);
   let left = files.length;
   const fin = () => { if (--left === 0) { ART.ready = true; done && done(); } };
@@ -88,6 +89,7 @@ const MOB_ART = {
 };
 const BOSS_ART = {};
 for (const k of ['weaver', 'rooteater', 'prism', 'siren', 'lich', 'ashsmith', 'eye', 'crimson', 'archon', 'lord']) BOSS_ART[k] = { b: k };
+for (const b in ART_META.banim) BOSS_ART[b].ba = b;
 for (const k of ['m_brood', 'm_blight', 'm_shard', 'm_drowned', 'm_execut', 'm_slag', 'm_mirror', 'm_inquis', 'm_herald', 'm_vessel']) BOSS_ART[k] = { b: k };
 function mobFrames(art, anim) {
   const M2 = ART_META.mobs;
@@ -95,7 +97,7 @@ function mobFrames(art, anim) {
   if (art.v) return M2['v.' + art.v];
   return M2[art.a + '.' + anim] || M2[art.a + '.idle'];
 }
-function mobImg(art) { return art.b ? ART.img.bosses : ART.img.mobs; }
+function mobImg(art) { return art.ba && ART.img['ba_' + art.ba] ? ART.img['ba_' + art.ba] : art.b ? ART.img.bosses : ART.img.mobs; }
 function mobHeight(art) {
   const f = mobFrames(art, 'idle'); return f ? f[0][3] : 60;
 }
@@ -132,3 +134,21 @@ function drawUiIcon(name, x, y, size) {
   return true;
 }
 const BUFF_ICON = { rage: 'pot_red', haste: 'pot_blue', shield: 'pot_purple', bomb: 'sk_w3' };
+
+// ---------- Повні анімації босів (4 види: front/back/q/side) ----------
+function bossAnimFrames(art, view, anim) { return ART_META.banim[art.ba][view + '.' + anim]; }
+function bossAnimH(art) { const f = bossAnimFrames(art, 'q', 'idle'); return f[0][3]; }
+function bossPick(e, T) {
+  const art = enemyArt(e), lookP = Math.abs(P.y - e.y) > Math.abs(P.x - e.x) * 1.2 ? (P.y > e.y ? 'front' : 'back') : 'q';
+  const flipP = P.x < e.x;
+  const pick = (view, anim, k, flip) => { const fr = bossAnimFrames(art, view, anim); return [fr[Math.min(fr.length - 1, Math.max(0, (k * fr.length) | 0))], view === 'back' ? false : flip]; };
+  const a = e.anim;
+  if (a && a.t < a.d) return pick(lookP, a.k, a.t / a.d, flipP);
+  if (e.hurtT > 0) return pick(lookP, 'hurt', 1 - e.hurtT / 0.35, flipP);
+  if (e.mvT > 0) {
+    const mx = e.mvx || 0, my = e.mvy || 0;
+    const view = Math.abs(my) > Math.abs(mx) * 1.2 ? (my > 0 ? 'front' : 'back') : 'side';
+    return pick(view, 'move', (T * 1.4 + e.bob * 0.1) % 1, mx < 0);
+  }
+  return pick('q', 'idle', (T * 0.9) % 1, flipP);
+}
