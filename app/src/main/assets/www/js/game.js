@@ -171,12 +171,12 @@ function spawnEnemies(n) {
   const elitesBonus = n % 10 === 5 ? 0.12 : 0;
   M.rooms.forEach((room, i) => {
     if (i === 0) return;
-    const cnt = Math.min(9, 2 + Math.floor(Math.random() * (2 + n * 0.06)) + (room.w * room.h > 60 ? 1 : 0));
+    const cnt = Math.min(14, 2 + Math.floor(n * 0.11) + Math.floor(Math.random() * 3) + (room.w * room.h > 60 ? 1 : 0));
     for (let k = 0; k < cnt; k++) {
       const x = (room.x + 1 + Math.random() * (room.w - 2)) * TILE, y = (room.y + 1 + Math.random() * (room.h - 2)) * TILE;
       const type = weighted(fauna), d = ENEMIES[type];
       if (collides(x, y, 14, d.fly)) continue;
-      const elite = n >= 2 && Math.random() < Math.min(0.22, 0.04 + n * 0.002 + elitesBonus);
+      const elite = n >= 2 && Math.random() < Math.min(0.3, 0.04 + n * 0.0028 + elitesBonus);
       E.push(makeEnemy(type, x, y, elite));
       if (d.pack) for (let q = 1; q < d.pack; q++) { const px = x + rand(-26, 26), py = y + rand(-26, 26); if (!collides(px, py, 12, d.fly)) E.push(makeEnemy(type, px, py, false)); }
       if (d.pack) k += d.pack - 1;
@@ -186,10 +186,10 @@ function spawnEnemies(n) {
 
 function makeEnemy(type, x, y, elite) {
   const d = ENEMIES[type];
-  const fs = 1 + (R.floor - 1) * 0.13, ds = 1 + (R.floor - 1) * 0.06;
+  const f = R.floor - 1, fs = 1 + f * 0.15 + f * f * 0.0009, ds = 1 + f * 0.07 + f * f * 0.0003, ss = 1 + Math.min(0.3, f * 0.004);
   const e = {
     type, d, x, y, elite, r: d.r * (elite ? 1.3 : 1) * (d.scale || 1),
-    hp: d.hp * fs * (elite ? 3 : 1), dmg: d.dmg * ds * (elite ? 1.35 : 1), spd: d.spd * rand(0.88, 1.12),
+    hp: d.hp * fs * (elite ? 3 : 1), dmg: d.dmg * ds * (elite ? 1.35 : 1), spd: d.spd * ss * rand(0.88, 1.12),
     sc: 3 * (d.scale || 1) * (elite ? 1.3 : 1), spr: d.spr,
     aggro: false, cd: rand(0.5, 2), flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, shots: 0, face: 1, bob: Math.random() * 6, wx: 0, wy: 0, wt: 0, dead: false,
@@ -640,7 +640,7 @@ function updateEnemies(dt) {
       if (seen && dist < d.ranged.keep) { mvx = -mvx * 0.7; mvy = -mvy * 0.7; }
       else if (seen && dist < d.ranged.keep + 90) { mvx = -dy / dist * 0.5; mvy = dx / dist * 0.5; }
       if (seen && e.cd <= 0) {
-        e.cd = d.ranged.cd * rand(0.85, 1.15);
+        e.cd = d.ranged.cd * rand(0.85, 1.15) * Math.max(0.65, 1 - R.floor * 0.004);
         const a = Math.atan2(dy, dx), sp2 = d.ranged.spread || 1;
         if (d.ranged.radial) { for (let i = 0; i < d.ranged.radial; i++) enemyShoot(e, a + i * Math.PI * 2 / d.ranged.radial, d.ranged.spd, d.ranged.color, e.dmg * 0.8); }
         else for (let i = 0; i < sp2; i++) { const b = enemyShoot(e, a + (i - (sp2 - 1) / 2) * 0.22, d.ranged.spd, d.ranged.color, e.dmg * 0.9); if (d.ranged.slow) b.slow = true; }
@@ -877,16 +877,16 @@ function applyBuff(k) {
 
 function updateObjects(dt) {
   for (const c of M.chests) {
-    if (c.open) continue;
+    if (c.open || c.hidden) continue;
     if (d2(c.x, c.y, P.x, P.y) < 30 * 30) openChest(c);
   }
   if (M.scroll && !M.scroll.taken && d2(M.scroll.x, M.scroll.y, P.x, P.y) < 28 * 28) takeScroll();
-  if (M.secretScroll && !M.secretScroll.taken && d2(M.secretScroll.x, M.secretScroll.y, P.x, P.y) < 28 * 28) takeSecretScroll();
+  if (M.secretScroll && !M.secretScroll.taken && !M.secretScroll.hidden && d2(M.secretScroll.x, M.secretScroll.y, P.x, P.y) < 28 * 28) takeSecretScroll();
   // що можна зробити поруч
   let act = null;
   const sc = M.secret;
   if (sc && M.t[sc.ey * MW + sc.ex] === 5 && d2((sc.ex + 0.5) * TILE, (sc.ey + 0.5) * TILE, P.x, P.y) < 50 * 50) act = { k: 'wall', txt: T('knock') };
-  else if (M.sign && d2(M.sign.x, M.sign.y, P.x, P.y) < 48 * 48) act = { k: 'sign', txt: T('read_sign') };
+  else if (M.sign && !M.sign.hidden && d2(M.sign.x, M.sign.y, P.x, P.y) < 48 * 48) act = { k: 'sign', txt: T('read_sign') };
   else { const sh = M.shrine; if (sh && !sh.used && d2(sh.x, sh.y, P.x, P.y) < 46 * 46) act = { k: 'shrine', txt: T('shrine_btn', shrineCost()) }; }
   G.act = act;
   UI.setAction(act ? act.txt : null);
@@ -911,7 +911,14 @@ function knockWall(power) {
   sc.hits = (sc.hits || 0) + power;
   particles(x, y, M.biome.wall.face, 10, 120, 0.5, 3); Sound.play('hit'); shake(4); vibrate(25);
   if (sc.hits >= 3) {
-    M.t[sc.ey * MW + sc.ex] = 1; renderMap(M); ffTile = -1;
+    M.t[sc.ey * MW + sc.ex] = 1;
+    for (let y = sc.cy - 2; y <= sc.cy + 2; y++) for (let x2 = sc.cx - 2; x2 <= sc.cx + 2; x2++) M.t[y * MW + x2] = 1;
+    sc.hidden = false;
+    for (const c of M.chests) c.hidden = false;
+    if (M.sign) M.sign.hidden = false;
+    if (M.secretScroll) M.secretScroll.hidden = false;
+    M.lights.push({ x: (sc.cx + 0.5) * TILE, y: (sc.cy - 1.5) * TILE, k: 'candle', ph: 1 });
+    renderMap(M); ffTile = -1;
     particles(x, y, '#c8b8a0', 30, 200, 0.8, 4); Sound.play('boom'); shake(10);
     UI.toast(T('secret_found'), '#ffd27a', 2600); unlockAch('secret_room');
   }
@@ -1100,12 +1107,12 @@ function render() {
   // джерела світла
   for (const l of M.lights) if (vis(l.x, l.y)) drawLight(l, T);
   if (M.scroll && !M.scroll.taken && vis(M.scroll.x, M.scroll.y)) drawScroll(M.scroll, T);
-  if (M.secretScroll && !M.secretScroll.taken && vis(M.secretScroll.x, M.secretScroll.y)) { drawScroll(M.secretScroll, T); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.secretScroll.x, M.secretScroll.y, 34, 0.5 + Math.sin(T * 4) * 0.2); ctx.globalCompositeOperation = 'source-over'; }
-  if (M.sign && vis(M.sign.x, M.sign.y)) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(M.sign.x - 2, M.sign.y, 4, 14); ctx.fillStyle = '#8a6a40'; ctx.fillRect(M.sign.x - 13, M.sign.y - 10, 26, 13); ctx.fillStyle = '#f2c14e'; ctx.fillRect(M.sign.x - 9, M.sign.y - 6, 18, 1); ctx.fillRect(M.sign.x - 9, M.sign.y - 3, 12, 1); if (!M.sign.read) { ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.sign.x, M.sign.y - 4, 26, 0.4 + Math.sin(T * 3) * 0.15); ctx.globalCompositeOperation = 'source-over'; } }
+  if (M.secretScroll && !M.secretScroll.taken && !M.secretScroll.hidden && vis(M.secretScroll.x, M.secretScroll.y)) { drawScroll(M.secretScroll, T); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.secretScroll.x, M.secretScroll.y, 34, 0.5 + Math.sin(T * 4) * 0.2); ctx.globalCompositeOperation = 'source-over'; }
+  if (M.sign && !M.sign.hidden && vis(M.sign.x, M.sign.y)) { ctx.fillStyle = '#3a2a1a'; ctx.fillRect(M.sign.x - 2, M.sign.y, 4, 14); ctx.fillStyle = '#8a6a40'; ctx.fillRect(M.sign.x - 13, M.sign.y - 10, 26, 13); ctx.fillStyle = '#f2c14e'; ctx.fillRect(M.sign.x - 9, M.sign.y - 6, 18, 1); ctx.fillRect(M.sign.x - 9, M.sign.y - 3, 12, 1); if (!M.sign.read) { ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffd27a', M.sign.x, M.sign.y - 4, 26, 0.4 + Math.sin(T * 3) * 0.15); ctx.globalCompositeOperation = 'source-over'; } }
   // пил із тріснутої стіни
-  if (M.secret && M.t[M.secret.ey * MW + M.secret.ex] === 5 && Math.random() < 0.02) PT.push({ x: (M.secret.ex + Math.random()) * TILE, y: (M.secret.ey + 0.9) * TILE, vx: 0, vy: 18, t: 0, life: 0.9, col: '#a89878', size: 2 });
+  if (M.secret && M.t[M.secret.ey * MW + M.secret.ex] === 5 && Math.random() < 0.006) PT.push({ x: (M.secret.ex + Math.random()) * TILE, y: (M.secret.ey + 0.9) * TILE, vx: 0, vy: 18, t: 0, life: 0.9, col: '#a89878', size: 2 });
   // скрині
-  for (const c of M.chests) if (!c.gone && vis(c.x, c.y)) { shadow(c.x, c.y + 4, 14); drawSprite(c.open ? 'chestOpen' : 'chest', c.x, c.y + 6, 3); if (!c.open) drawGlow('#ffd23f', c.x, c.y - 6, 26, 0.18 + Math.sin(T * 3) * 0.06); }
+  for (const c of M.chests) if (!c.gone && !c.hidden && vis(c.x, c.y)) { shadow(c.x, c.y + 4, 14); drawSprite(c.open ? 'chestOpen' : 'chest', c.x, c.y + 6, 3); if (!c.open) drawGlow('#ffd23f', c.x, c.y - 6, 26, 0.18 + Math.sin(T * 3) * 0.06); }
   // телеграфи
   for (const f of FX) {
     if (f.k === 'ghost') {

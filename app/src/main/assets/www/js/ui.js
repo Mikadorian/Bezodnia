@@ -353,7 +353,7 @@ const UI = (() => {
     if (ex(M.stairs.x, M.stairs.y)) dot(M.stairs.x, M.stairs.y, M.stairsOpen ? '#b07aff' : '#5a2030', 5);
     if (M.shrine && !M.shrine.used && ex(M.shrine.x, M.shrine.y)) dot(M.shrine.x, M.shrine.y, '#e8c8ff', 4);
     if (M.scroll && !M.scroll.taken && ex(M.scroll.x, M.scroll.y)) dot(M.scroll.x, M.scroll.y, '#f2d27a', 4);
-    for (const ch of M.chests) if (!ch.open && ex(ch.x, ch.y)) dot(ch.x, ch.y, '#ffd23f', 4);
+    for (const ch of M.chests) if (!ch.open && !ch.hidden && ex(ch.x, ch.y)) dot(ch.x, ch.y, '#ffd23f', 4);
     for (const e of E) if (!e.dead && e.aggro) dot(e.x, e.y, e.boss ? '#ff3a5a' : '#c0304a', e.boss ? 5 : 2);
     dot(P.x, P.y, '#ffffff', 4);
   }

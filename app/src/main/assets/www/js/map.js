@@ -236,10 +236,9 @@ function genMap(floor, boss, opts = {}) {
   }
   if (m.secret) {
     const sc = m.secret, c = tileC(sc.cx, sc.cy);
-    m.chests.push({ x: c.x, y: c.y + (sc.dev ? 10 : 0), open: false, secret: true });
-    if (sc.dev) m.sign = { x: c.x, y: c.y - TILE * 1.6, read: false };
-    else if (opts.secretScroll) m.secretScroll = { ...tileC(sc.cx + 1, sc.cy - 1), taken: false };
-    m.lights.push({ x: c.x, y: c.y - TILE * 2, k: 'candle', ph: 1 });
+    m.chests.push({ x: c.x, y: c.y + (sc.dev ? 10 : 0), open: false, secret: true, hidden: true });
+    if (sc.dev) m.sign = { x: c.x, y: c.y - TILE * 1.6, read: false, hidden: true };
+    else if (opts.secretScroll) m.secretScroll = { ...tileC(sc.cx + 1, sc.cy - 1), taken: false, hidden: true };
   }
   placeLights(m, B);
   renderMap(m);
@@ -258,9 +257,8 @@ function addSecretRoom(m, dev) {
     let ok = true;
     for (let y = cy - 3; y <= cy + 3 && ok; y++) for (let x = cx - 3; x <= cx + 3; x++) if (t[y * MW + x] !== 0) { ok = false; break; }
     if (!ok) continue;
-    for (let y = cy - 2; y <= cy + 2; y++) for (let x = cx - 2; x <= cx + 2; x++) t[y * MW + x] = 1;
-    t[(j + dy) * MW + i + dx] = 5;
-    m.secret = { cx, cy, ex: i + dx, ey: j + dy, dev };
+    t[(j + dy) * MW + i + dx] = 5; // кімнату вирубаємо лише тоді, коли гравець проламає стіну
+    m.secret = { cx, cy, ex: i + dx, ey: j + dy, dev, hidden: true };
     return true;
   }
   return false;
@@ -315,10 +313,10 @@ function renderMap(m) {
       }
     }
     if (v === 5) { // тріщини
-      g.fillStyle = 'rgba(0,0,0,0.75)';
+      g.fillStyle = 'rgba(0,0,0,0.38)';
       let x = X + 4, y = Y + 2; for (let q = 0; q < 11; q++) { g.fillRect(x, y, 1, 1); x += H(i, q, 1) > 0.5 ? 1 : -1; y += 1; x = Math.max(X + 1, Math.min(X + 14, x)); }
       x = X + 11; y = Y + 4; for (let q = 0; q < 8; q++) { g.fillRect(x, y, 1, 1); x += H(q, j, 2) > 0.4 ? -1 : 0; y++; }
-      px(X + 7, Y + 9, 'rgba(255,255,255,0.18)', 2, 1); px(X + 3, Y + 12, 'rgba(255,255,255,0.12)', 1, 1);
+      px(X + 7, Y + 9, 'rgba(255,255,255,0.08)', 2, 1);
     }
     // тінь під стіною
     if (passable(v) && T(i, j - 1) === 0 && Wl.k !== 'tree') { g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(X, Y, TP, 3); g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(X, Y + 3, TP, 3); }
