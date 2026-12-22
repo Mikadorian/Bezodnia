@@ -23,7 +23,7 @@ const INTRO_LINES = [
 ];
 
 const Cine = (() => {
-  let box, v, done = null, playing = false, opt = null, raf = 0, wd = 0, vo = null;
+  let box, v, done = null, playing = false, opt = null, raf = 0, wd = 0, vo = null, cur = null, base = 0;
   const $c = id => document.getElementById(id);
   function play(src, o, onDone) {
     if (playing) stop(true);
@@ -39,6 +39,13 @@ const Cine = (() => {
     // оповідач: окрема доріжка мовою гри, тримається часу відео
     if (vo) { vo.pause(); vo = null; }
     if (opt.vo) { vo = new Audio(opt.vo); vo.preload = 'auto'; vo.volume = v.volume; vo.muted = v.muted; }
+    // кінцівка мовою гри: другий ролик, готовий наперед і запущений одразу після основного
+    const en = $c('cine-end'); en.className = ''; base = 0; cur = v;
+    if (opt.end) {
+      en.volume = v.volume; en.muted = v.muted; en.src = opt.end; en.preload = 'auto'; en.load();
+      en.onended = en.onerror = () => stop(false);
+      v.onended = () => { base = opt.endAt; cur = en; if (vo) vo.pause(); en.className = 'on'; const p = en.play(); if (p && p.catch) p.catch(() => { if (playing && !document.hidden) stop(false); }); };
+    }
     v.src = src; v.currentTime = 0;
     const p = v.play();
     if (p && p.catch) p.catch(() => { if (!playing) return; v.muted = true; const q = v.play(); if (q && q.catch) q.catch(() => stop(false)); });
@@ -48,8 +55,8 @@ const Cine = (() => {
   }
   function loop() {
     if (!playing) return;
-    const t = v.currentTime;
-    if (vo) {
+    const t = base + cur.currentTime;
+    if (vo && !base) {
       if (v.paused || v.readyState < 3) { if (!vo.paused) vo.pause(); }
       else if (vo.paused && !vo.ended && !vo.busy) { vo.busy = true; try { vo.currentTime = t; } catch (e) { } const p = vo.play(), a = vo; if (p && p.then) p.then(() => { a.busy = false; }, () => { a.busy = false; }); else vo.busy = false; }
       else if (!vo.paused && Math.abs(vo.currentTime - t) > 0.18) vo.currentTime = t;
@@ -64,17 +71,18 @@ const Cine = (() => {
   function stop(skipped) {
     if (!playing) return; playing = false; clearTimeout(wd); cancelAnimationFrame(raf);
     if (vo) { vo.pause(); vo.removeAttribute('src'); vo = null; }
+    { const en = $c('cine-end'); en.onended = en.onerror = null; try { en.pause(); if (en.src) { en.removeAttribute('src'); en.load(); } } catch (e) { } en.className = ''; }
     v.onended = v.onerror = null; try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { }
     box.className = 'out'; setTimeout(() => { if (!playing) box.className = ''; }, 450);
     Sound.duck(false);
     const f = done; done = null; if (f) f(skipped);
   }
-  function pause() { if (playing) try { v.pause(); if (vo) vo.pause(); } catch (e) { } }
-  function resume() { if (playing) { const p = v.play(); if (p && p.catch) p.catch(() => { }); } }
+  function pause() { if (playing) try { cur.pause(); if (vo) vo.pause(); } catch (e) { } }
+  function resume() { if (playing) { const p = cur.play(); if (p && p.catch) p.catch(() => { }); } }
   return { play, stop, pause, resume, get playing() { return playing; } };
 })();
 const Intro = {
-  play: f => Cine.play('video/intro.mp4', { lines: INTRO_LINES, vo: 'video/vo_' + LANG + '.m4a' }, () => { Sound.music('calm'); f && f(); }),
+  play: f => Cine.play('video/intro.mp4', { lines: INTRO_LINES, vo: 'video/vo_' + LANG + '.m4a', end: 'video/intro_end_' + LANG + '.mp4', endAt: 91.5 }, () => { Sound.music('calm'); f && f(); }),
   stop: s => Cine.stop(s), get playing() { return Cine.playing; },
 };
 // Поява головного боса: завжди перед боєм
