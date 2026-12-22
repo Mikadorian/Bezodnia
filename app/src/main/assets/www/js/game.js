@@ -151,7 +151,7 @@ function loadFloor(n) {
   if (P.shieldEvery >= 1) { P.shield = Math.max(P.shield || 0, 3); P.buffs.shield = 1; }
   explored = new Uint8Array(MW * MH); ffTile = -1;
   if (boss) spawnBoss(n);
-  else spawnEnemies(n);
+  else { spawnEnemies(n); if (isMiniFloor(n)) spawnMini(n); }
   if (n > Save.stats.bestFloor) { Save.stats.bestFloor = n; }
   Save.biomes[M.biome.id] = 1;
   if (n >= 10 && R.time < 480) unlockAch('swift');
@@ -199,6 +199,24 @@ function makeEnemy(type, x, y, elite) {
   return e;
 }
 
+function spawnMini(n) {
+  const def = miniFor(n), lvl = Math.floor(n / 10);
+  // найбільша кімната, далеко від старту
+  let best = null, bs = -1;
+  for (const r of M.rooms.slice(1)) { const c = { x: (r.x + r.w / 2) * TILE, y: (r.y + r.h / 2) * TILE }; const sc = r.w * r.h + Math.hypot(c.x - M.start.x, c.y - M.start.y) / TILE; if (sc > bs && !collides(c.x, c.y, def.r)) { bs = sc; best = c; } }
+  if (!best) return;
+  const e = {
+    type: 'boss', boss: true, mini: true, def, bi: 0, d: { col: def.col, xp: 20, fly: !!def.fly }, name: def.name, x: best.x, y: best.y,
+    r: def.r, sc: 4, hp: 260 * (1 + lvl * 0.8), dmg: 11 * (1 + lvl * 0.4), spd: def.spd,
+    aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
+    st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
+  };
+  for (const k in def.pats) e.cds[k] = rand(1, def.pats[k]);
+  e.maxHp = e.hp;
+  E.push(e);
+  M.stairsOpen = false;
+  setTimeout(() => { if (G.state === 'play' && R.floor === n) UI.toast(T('mini_warn', L(def.name)), def.col, 3000); }, 1800);
+}
 function spawnBoss(n) {
   const def = bossFor(n), bi = bossIndex(n), lvl = Math.floor(n / 10) - 1;
   const c = M.rooms[1];
@@ -284,7 +302,7 @@ const luck = () => (Save.meta.luck || 0);
 function addCorpse(e) {
   if (!ART.img.mobs) return;
   const art = enemyArt(e), fh = mobHeight(art);
-  const h = e.boss ? e.r * 3.4 : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
+  const h = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
   FX.push({ k: 'corpse', art, x: e.x, y: e.y + e.r * 0.9, sc: h / fh, h, flip: art.right ? e.face < 0 : e.face > 0, t: 0, life: art.a ? 0.9 : 0.5 });
 }
 function sporeCloud(x, y, dmg) {
@@ -358,6 +376,18 @@ function dropPickup(kind, x, y, v) {
 }
 
 function bossDefeated(e) {
+  if (e.mini) {
+    for (let i = 0; i < 3 + Math.floor(R.floor / 10); i++) dropPickup('soul', e.x + rand(-20, 20), e.y + rand(-20, 20), 1);
+    for (let i = 0; i < 5; i++) dropPickup('coin', e.x, e.y, Math.ceil(4 + R.floor * 0.5));
+    dropPickup('heart', e.x, e.y, 30);
+    dropPickup('item', e.x, e.y, randomItem(R.floor + 1, luck() + 1, 1));
+    M.stairsOpen = true; UI.setBoss(null);
+    shake(12); vibrate(120); Sound.play('boom');
+    FX.push({ k: 'ring', x: e.x, y: e.y, r: 10, max: 260, t: 0, life: 0.6, col: e.d.col });
+    UI.toast(L(e.name) + ' ' + L(e.def.won) + '! ' + T('stairs_open'), '#ffcf5a', 3000);
+    Save.stats.minis = (Save.stats.minis || 0) + 1; persist();
+    return;
+  }
   R.bosses++; Save.stats.bosses++;
   for (let i = 0; i < 8 + Math.floor(R.floor / 3); i++) dropPickup('soul', e.x + rand(-20, 20), e.y + rand(-20, 20), 1);
   for (let i = 0; i < 8; i++) dropPickup('coin', e.x, e.y, Math.ceil(5 + R.floor * 0.6));
@@ -615,7 +645,7 @@ function updateEnemies(dt) {
     }
     const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy) || 1;
     if (!e.aggro) {
-      if ((e.boss && dist < 600) || (dist < 330 && (e.d.phase || los(e.x, e.y, P.x, P.y)))) {
+      if ((e.boss && !e.mini && dist < 600) || (e.mini && dist < 380 && los(e.x, e.y, P.x, P.y)) || (dist < 330 && (e.d.phase || los(e.x, e.y, P.x, P.y)))) {
         e.aggro = true;
         if (e.boss) { UI.setBoss(e); Sound.play('roar'); shake(12); vibrate(150); }
       } else {
@@ -1350,13 +1380,14 @@ function drawPlayer(T) {
 }
 
 function enemyArt(e) {
-  if (e.boss) return BOSS_ART[BOSS_ORDER[e.bi]] || BOSS_ART.king;
+  if (e.mini) return BOSS_ART[e.def.k];
+  if (e.boss) return BOSS_ART[BOSS_ORDER[e.bi]] || BOSS_ART.lord;
   return MOB_ART[e.type] || MOB_ART.skel;
 }
 function drawEnemy(e, T) {
-  const art = enemyArt(e), img = ART.img.mobs; if (!img) return;
+  const art = enemyArt(e), img = mobImg(art); if (!img) return;
   const fh = mobHeight(art);
-  const targetH = e.boss ? e.r * 3.4 : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
+  const targetH = e.boss ? e.r * (e.mini ? 3.8 : 4.2) : art.h * (e.elite ? 1.3 : 1) * (e.d.scale && e.type !== 'slimeling' ? e.d.scale : 1);
   const sc = targetH / fh;
   const z = e.z || 0;
   shadow(e.x, e.y + e.r * 0.8, e.r * (z ? Math.max(0.4, 1 - z / 200) : 1));
@@ -1385,7 +1416,7 @@ function drawEnemy(e, T) {
   if (art.gold) { ctx.filter = 'sepia(1) saturate(4) brightness(1.3)'; }
   drawFrame(img, f, 0, 0, sc, flip, alpha);
   ctx.filter = 'none';
-  if (e.flash > 0) drawFrameFlash(img, f, 0, 0, sc, flip, 0.75);
+  if (e.flash > 0) drawFrameFlash(img, f, 0, 0, sc, flip, e.boss ? 0.3 : 0.6);
   ctx.restore();
   const topY = yy - f[3] * sc * 0.95;
   if (G.party && !e.d.phase) {
@@ -1404,7 +1435,7 @@ function drawEnemy(e, T) {
 }
 // Загибель: анімація смерті або розпад у фіолетовий дим
 function drawCorpse(f, T) {
-  const k = f.t / f.life, img = ART.img.mobs;
+  const k = f.t / f.life, img = mobImg(f.art);
   if (f.art.a) {
     const fr = mobFrames(f.art, 'death'), fi = fr[Math.min(fr.length - 1, (k * 1.6 * fr.length) | 0)];
     drawFrame(img, fi, f.x, f.y, f.sc, f.flip, k > 0.7 ? (1 - k) / 0.3 : 1);

@@ -5,7 +5,7 @@ const ART = { img: {}, ready: false, tint: {} };
 const HERO_IDS = ['wanderer', 'witch', 'warden', 'shade'];
 
 function loadArt(done) {
-  const files = ['mobs', 'props', 'tiles', 'ui'];
+  const files = ['mobs', 'bosses', 'props', 'tiles', 'ui'];
   for (const h of HERO_IDS) files.push('hero_' + h, 'cloth_' + h, 'eq_' + h, 'set_' + h, 'por_' + h);
   let left = files.length;
   const fin = () => { if (--left === 0) { ART.ready = true; done && done(); } };
@@ -86,15 +86,16 @@ const MOB_ART = {
   gemslime: { v: 'slime0', h: 42 }, imp: { v: 'cultist3', h: 52 }, fgolem: { v: 'knight6', h: 66 }, book: { v: 'wraith8', h: 48 },
   shadow: { v: 'cultist6', h: 52 }, eye: { v: 'slime9', h: 46 }, mimic: { v: 'slime5', h: 44 }, goldrat: { a: 'spider', h: 30, gold: true },
 };
-const BOSS_ART = {
-  king: { v: 'knight7' }, mother: { v: 'slime1' }, spiderqueen: { v: 'spider9' }, treant: { v: 'wraith0' }, yeti: { v: 'knight1' },
-  pharaoh: { v: 'cultist8' }, colossus: { v: 'slime8' }, smith: { v: 'knight2' }, devourer: { v: 'wraith7' }, heart: { v: 'wraith9' },
-};
+const BOSS_ART = {};
+for (const k of ['weaver', 'rooteater', 'prism', 'siren', 'lich', 'ashsmith', 'eye', 'crimson', 'archon', 'lord']) BOSS_ART[k] = { b: k };
+for (const k of ['m_brood', 'm_blight', 'm_shard', 'm_drowned', 'm_execut', 'm_slag', 'm_mirror', 'm_inquis', 'm_herald', 'm_vessel']) BOSS_ART[k] = { b: k };
 function mobFrames(art, anim) {
   const M2 = ART_META.mobs;
+  if (art.b) return ART_META.bosses['boss.' + art.b];
   if (art.v) return M2['v.' + art.v];
   return M2[art.a + '.' + anim] || M2[art.a + '.idle'];
 }
+function mobImg(art) { return art.b ? ART.img.bosses : ART.img.mobs; }
 function mobHeight(art) {
   const f = mobFrames(art, 'idle'); return f ? f[0][3] : 60;
 }
