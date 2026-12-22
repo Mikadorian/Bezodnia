@@ -1,0 +1,46 @@
+// ================= Б. Монастир над урвищем =================
+namespace Bm{
+float T;
+IN F crackX(F y){return fsin(y*.9f)*.55f+fsin(y*2.3f+1.f)*.28f+fsin(y*5.1f)*.1f;}
+F rock(V p){F r=len2(p.x,p.z);F y=mn(p.y,0.f);V w=v3(p.x,p.y*.45f,p.z);F a=(1.f-fabs_(noise(w*.42f)*2.f-1.f))*2.3f+(1.f-fabs_(noise(w*1.05f+v3(3,1,7))*2.f-1.f))*1.05f+(1.f-fabs_(noise(v3(p.x,p.y*1.6f,p.z)*1.6f)*2.f-1.f))*.45f;F R=7.6f-y*.34f+a-1.5f;F d=(r-R)*.62f;F cr=fabs_(p.x-crackX(p.y))-(.10f+.045f*mx(-p.y,0.f));cr=sel(p.z<0.f,cr,f1(9));d=mx(d,-mx(cr,-(p.y+.2f)*-1.f-0.f)*.6f);return mx(d,p.y+.02f-noise2(p.x*.9f,p.z*.9f)*.12f);}
+IN F gable(V p,float w,float h,float l,float rh){F b=sdBox(v3(p.x,p.y-h*.5f,p.z),w,h*.5f,l);F ax=fabs_(p.x);F rf=(ax*rh+(p.y-h-rh)*w)*(1.f/sqrtf(rh*rh+w*w))-.02f;F g=mx(mx(rf,h-p.y),fabs_(p.z)-l-.12f);g=mn(g,mx(mx(rf-.06f,h-.1f-p.y),fabs_(p.z)-l-.18f));return mn(b,g);}
+IN F onion(V p,float r){F y=p.y/r;F R=r*(fsqrt(mx(1.f-y*y*.8f,0.f))*sat(1.25f-y*.55f));F tip=mx(len2(p.x,p.z)-r*.28f*fexp(-(y-.95f)*2.1f),mx(p.y-r*2.2f,r*.8f-p.y));F a=len(v3(p.x,p.y*.95f,p.z))-r;(void)R;return smin(a,tip,r*.45f);}
+F gold(V p){F d=onion(p-v3(0,6.9f,0),1.45f);V q=v3(fabs_(p.x)-1.75f,p.y-5.0f,fabs_(p.z)-2.3f);d=mn(d,onion(q,.62f));d=mn(d,onion(p-v3(4.4f,9.0f,-3.2f),.95f));
+ auto cr=[&](V c,float s){return mn(sdBox(v3(c.x,c.y-.45f*s,c.z),.035f*s,.5f*s,.035f*s),mn(sdBox(v3(c.x,c.y-.55f*s,c.z),.25f*s,.035f*s,.035f*s),sdBox(v3(c.x,c.y-.72f*s,c.z),.13f*s,.03f*s,.03f*s)));};
+ d=mn(d,cr(p-v3(0,9.8f,0),1.3f));d=mn(d,cr(q-v3(0,1.2f,0),.7f));d=mn(d,cr(p-v3(4.4f,11.0f,-3.2f),1.f));return d;}
+F bld(V p){F d=gable(p,2.1f,3.3f,3.1f,1.5f);d=mn(d,sdCyl(p-v3(0,4.9f,0),f1(1.2f),1.5f));d=mn(d,sdCyl(p-v3(0,6.3f,0),f1(1.38f),.10f));V q=v3(fabs_(p.x)-1.75f,p.y-3.9f,fabs_(p.z)-2.3f);d=mn(d,sdCyl(q,f1(.5f),.95f));
+ V b=p-v3(4.4f,0,-3.2f);F tw=sdBox(v3(b.x,b.y-4.f,b.z),.95f,4.f,.95f);F op=mn(sdBox2(b.x,b.y-6.75f,.5f,.75f),sdBox2(b.z,b.y-6.75f,.5f,.75f));tw=mx(tw,-op);d=mn(d,tw);d=mn(d,sdBox(v3(b.x,b.y-5.5f,b.z),1.08f,.08f,1.08f));d=mn(d,sdBox(v3(b.x,b.y-8.05f,b.z),1.12f,.12f,1.12f));
+ V g=p-v3(-4.7f,0,.6f);d=mn(d,gable(g,1.05f,1.9f,2.6f,1.1f));V g2=v3(p.z-4.9f,p.y,p.x-.6f);d=mn(d,gable(g2,.9f,1.7f,3.2f,1.f));
+ F r=len2(p.x,p.z);F wl=sdBox2(r-7.2f,p.y-.75f,.22f,.85f);F an=fatan2(p.z,p.x);F cn=rep(an*7.2f,.8f);wl=mn(wl,mx(sdBox2(r-7.2f,p.y-1.75f,.22f,.18f),fabs_(cn)-.22f));V gt=p-v3(0,0,-7.2f);wl=mx(wl,-sdBox2(gt.x,gt.y-.4f,.55f,.8f));wl=mn(wl,mx(sdBox(v3(fabs_(gt.x)-.95f,gt.y-1.2f,gt.z),.35f,1.25f,.45f),f1(-9)));d=mn(d,wl);return d;}
+IN F ter(F x,F z){F r=len2(x,z);F s=f1(0);float a=1;F X=x*.030f+4.7f,Z=z*.030f+1.3f;for(int i=0;i<5;i++){F n=1.f-fabs_(noise2(X,Z)*2.f-1.f);s+=n*n*a;a*=.45f;F nx=X*1.7f+Z*1.1f;Z=Z*1.7f-X*1.1f+3.3f;X=nx;}return s*15.f-36.f-14.f*(1.f-ss(20.f,46.f,r))+4.f*ss(60.f,120.f,r);}
+F map(V p){F r=len2(p.x,p.z);F d=(p.y-ter(p.x,p.z))*.5f;F bx=sdBox(p-v3(0,6,0),9,8,9);F k=sel(bx>1.2f,bx+.6f,f1(0));if(any(bx<=1.2f)){F b=mn(bld(p),gold(p));k=sel(bx>1.2f,k,b);}d=mn(d,k);F rk=sel(r>32.f,r-26.f,rock(p));return mn(d,rk);}
+void run(float t){T=t;Cam C;float k=easeIO((t-8.2f)/7.6f),d=easeIO((t-14.4f)/5.4f);S3 o=lerp(S3{-34,15,-50},S3{-11,5.5f,-27},k),a=lerp(S3{0,2,0},S3{0,2.4f,-2},k);o=lerp(o,S3{.6f,-9.5f,-17.5f},d);a=lerp(a,S3{0,-13,-6},d);float rush=powf(cl((t-18.2f)/1.3f),2.2f);o=lerp(o,S3{0,-12.5f,-9.2f},rush);C=look(o,a,lerp(lerp(50,46,k),62,d*.6f+rush*.6f),-.05f*(1-k)+.10f*d*(1-d)*4);
+ S3 md=norm(S3{-.30f,.30f,1});float pulse=.75f+.25f*sinf(t*3.1f)*sinf(t*1.7f)+1.2f*sst(15.2f,17.f,t);
+ render(C,[&](V ro,V rd,F px,F py,V&col,F&z){F t=march(map,ro,rd,.3f,190.f,140,.95f);z=t;V p=ro+rd*t;I hit=(t<188.f)&(map(p)<.02f*t);
+  // небо
+  F m=dot(rd,v3(md));const V HZ=v3(.052f,.043f,.115f);V sky=mix(v3(.008f,.008f,.028f),HZ,fpow(sat(1.f-rd.y*1.5f),3.f));sky+=v3(.30f,.28f,.60f)*fpow(sat(m),18.f)*.35f+v3(.7f,.72f,1.f)*fpow(sat(m),220.f)*.35f;V u=rd*90.f;F st=hsh(toi(ffloor(u.x)),toi(ffloor(u.y)),toi(ffloor(u.z)));V fu=v3(fract(u.x)-.5f,fract(u.y)-.5f,fract(u.z)-.5f);F sd=sat(1.f-len(fu)*3.2f);sky+=v3(.9f,.9f,1.2f)*(sel(st>.985f,sd*sd*(st-.985f)*150.f,f1(0))*sat(rd.y*4.f)*(.6f+.4f*fsin(T*3.f+st*900.f)));
+  F md_=facos_(m);I mo=md_<.062f;V mp=(rd-v3(md)*m)*16.1f;F cr=fbm2(mp.x*2.2f+3.f,mp.y*2.2f+7.f,4);V mc=v3(1.5f,1.45f,1.65f)*(.55f+.75f*cr)*ss(.062f,.0595f,md_);sky=sel(mo,mix(sky,mc,ss(.062f,.0600f,md_)),sky);F cl_=fbm2(rd.x/(rd.y+.25f)*1.4f+T*.012f,1.7f/(rd.y+.25f),5);sky=mix(sky,v3(.050f,.046f,.095f)+v3(.35f,.33f,.5f)*fpow(sat(m),10.f),ss(.52f,.8f,cl_)*.6f*ss(.0f,.3f,rd.y));
+  col=sky;
+  if(any(hit)){V n=nrm(map,p,.004f+.0012f*t);F dg=gold(p),db=bld(p),dr=rock(p);F bx=sdBox(p-v3(0,6,0),9,8,9);I nb=bx<.5f;I ig=nb&(dg<.03f+.001f*t)&(dg<db);I ib=nb&(db<.03f+.002f*t)&~ig;
+   V nn;F alb;stone(p*1.f,n,.55f,.24f,.55f,nn,alb);V A=v3(.42f,.40f,.44f)*alb;F ro_=fbm(v3(p.x*2.4f,p.y*3.4f,p.z*2.4f),5);V rkA=mix(v3(.055f,.052f,.075f),v3(.23f,.20f,.24f),ss(.3f,.7f,ro_));auto rkh=[&](V q){return (1.f-fabs_(noise(v3(q.x*3.1f,q.y*4.6f,q.z*3.1f))*2.f-1.f))*.6f+(1.f-fabs_(noise(q*8.3f)*2.f-1.f))*.28f+noise(q*15.f)*.10f;};F r0=rkh(p);float ep=.03f;V bn=v3(rkh(p+v3(ep,0,0))-r0,rkh(p+v3(0,ep,0))-r0,rkh(p+v3(0,0,ep))-r0)*(1.f/ep);V rn=norm(n-(bn-n*dot(bn,n))*.20f);F sn=ss(.50f,.66f,n.y*.75f+rn.y*.3f+.35f*(fbm2(p.x*1.1f+p.y*.3f,p.z*1.1f,4)-.5f));rkA=mix(rkA,v3(.50f,.54f,.70f),sn);I rf=ib&(n.y>.25f);F tile=fabs_(fract(p.y*5.5f)-.5f)*2.f;V rfA=v3(.10f,.10f,.17f)*(.6f+.7f*tile)+v3(.35f,.38f,.5f)*ss(.6f,.75f,fbm2(p.x*2.f,p.z*2.f+p.y,3));
+   A=sel(rf,rfA,sel(ib,A,rkA));A=sel(ig,v3(.95f,.62f,.18f),A);nn=sel(ig,n,sel(ib,nn,rn));
+   V ld=v3(norm(S3{-.55f,.55f,.35f}));V key=norm(v3(-.62f,.60f,-.50f));F sh=f1(1);I sm=hit&(t<90.f);if(any(sm))sh=sel(sm,shadow(map,p+n*.05f,key,f1(16),9.f,26),f1(1));(void)ld;
+   F dif=sat(dot(nn,key))*sh;V L=v3(.60f,.66f,1.12f)*dif*1.15f+v3(.050f,.050f,.115f)*(.7f+.5f*nn.y);F rim=fpow(sat(1.f+dot(rd,nn)),3.f);L+=v3(.25f,.22f,.5f)*rim*.5f;
+   // тріщина світить на скелі
+   F oc=ao(map,p,n,.8f);V vL=v3(0,0,0);for(int i=0;i<5;i++){float y=-2.f-i*3.2f;S3 lp={sinf(y*.9f)*.55f,y,-9.2f-i*1.1f};float g=pulse*(.5f+.35f*i);vL+=plight(p,nn,rd,lp,{.55f*g,.17f*g,1.4f*g},.30f);}
+   V wl=plight(p,nn,rd,{0,2.0f,-5.4f},{1.6f,.75f,.22f},.35f)+plight(p,nn,rd,{4.4f,6.8f,-3.2f},{1.5f,.7f,.2f},1.3f)+plight(p,nn,rd,{-3.1f,1.0f,-1.f},{1.1f,.5f,.15f},.6f);
+   col=A*(L+wl)*oc+A*vL*(.4f+.6f*oc)*sel(ib|ig,f1(.35f),f1(1));V rr=refl(rd,nn);V env=mix(v3(.05f,.04f,.10f),v3(.55f,.55f,.9f),ss(-.1f,.9f,rr.y))+v3(1.6f,1.5f,1.7f)*fpow(sat(dot(rr,key)),40.f)*sh*2.f+v3(1.5f,.6f,.15f)*sat(-rr.y)*.5f;col=sel(ig,v3(1.f,.66f,.22f)*env*oc+v3(.03f,.015f,.003f),col);
+   // вікна
+   I vw=ib&(fabs_(n.y)<.2f)&(len2(p.x,p.z)<6.9f);F uu=sel(fabs_(n.x)>.7f,p.z,p.x);I dr_=(p.y>3.6f)&(len2(p.x,p.z)<1.4f);uu=sel(dr_,fatan2(p.z,p.x)*1.2f,uu);F cw=sel(dr_,f1(.94f),f1(.98f));F cu=uu/cw;F ci=ffloor(cu);F fu_=(cu-ci-.5f)*cw;F rh=sel(dr_,f1(1.9f),f1(1.55f));F vv=(p.y-sel(dr_,f1(4.05f),f1(.55f)))/rh;F ri=ffloor(vv);F fv=(vv-ri-.5f)*rh;F wd=mx(fabs_(fu_)-.15f,sel(fv>.2f,len2(fu_,fv-.2f)-.15f,fabs_(fv+.1f)-.36f));F lt=hsh(ci+sel(fabs_(n.x)>.7f,f1(31),f1(0)),ri,6);F w=ss(.03f,-.01f,wd);F bars=ss(.012f,.03f,fabs_(fu_))*ss(.012f,.03f,fabs_(fract(fv*5.f)-.5f)*.2f);F fk=.8f+.2f*noise2(T*5.f+ci*3.f,ri*7.f);col=sel(vw,mix(col,v3(2.6f,1.25f,.34f)*(sel(lt>.22f,f1(1),f1(.06f))*fk*(.25f+.75f*bars)),w),col);
+   // нутро тріщини
+   F cx=fabs_(p.x-crackX(p.y));I in=(dr<.12f)&(p.z<-3.f)&(p.y<-.1f)&~(ib|ig);F wdt=.10f-.045f*p.y;F g=ss(1.0f,.0f,cx/(wdt*1.25f));F fl=.55f+.9f*fbm(v3(p.x*2.f,p.y*1.2f-T*1.6f,p.z*2.f),3);col=sel(in,col+(v3(.85f,.24f,2.6f)*g*1.0f+v3(1.8f,1.3f,2.6f)*fpow(g,5.f)*1.5f)*fl*fl*pulse,col);
+   F fg=mx(1.f-fexp(-t*.0095f),ss(80.f,170.f,t));col=sel(hit,mix(col,HZ+v3(.30f,.28f,.60f)*fpow(sat(m),18.f)*.35f,fg),col);col=sel(hit,col,sky);}
+  // море туману
+  float fy=-17.f;F tp=(fy-ro.y)/rd.y;I dn=(rd.y<0.f)&(tp>0.f);V h=ro+rd*tp;F wv=fbm2(h.x*.045f+T*.03f,h.z*.045f+T*.012f,5);F und=sel(dn,mx(t-tp,0.f),f1(0));if(ro.y[0]<fy)und=t;F fa=1.f-fexp(-und*(.05f+.16f*wv));V fc=mix(v3(.020f,.020f,.055f),v3(.22f,.23f,.42f),ss(.3f,.75f,wv))*(.75f+.6f*fpow(sat(m+.15f),2.f));F dv=len2(h.x,h.z+14.f);fc+=v3(.55f,.16f,1.5f)*(pulse*.9f/(1.f+dv*dv*.018f));fc=mix(fc,HZ+v3(.30f,.28f,.60f)*fpow(sat(m),18.f)*.35f,1.f-fexp(-tp*.013f));col=mix(col,fc,sel(dn,fa,f1(0)));
+  for(int i=0;i<4;i++){float y=-3.f-i*4.f;col+=v3(.62f,.18f,1.7f)*(inscat(ro,rd,{sinf(y*.9f)*.5f,y,-9.6f-i*1.2f},t,.5f)*.055f*pulse);}
+  col+=v3(1.f,.45f,.12f)*(inscat(ro,rd,{0,2.4f,-4.6f},t,1.f)*.07f)+v3(1.f,.45f,.12f)*(inscat(ro,rd,{4.4f,6.8f,-3.2f},t,.4f)*.06f);
+  col=mix(col,v3(1.6f,.9f,3.2f),f1(powf(rush,3.f)));
+ });
+ for(int j=0;j<420;j++){float a=hs(j,1),b=hs(j,2),d=hs(j,3);S3 c0=C.o+C.f*(1.5f+16*d*d);float span=9+10*d;auto wr=[&](float v,float c){return c+fmodf(fmodf(v-c,span)+span*1.5f,span)-span*.5f;};S3 p={wr(a*span+t*(.7f+b)+sinf(t+j)*.4f,c0.x),wr(b*span*1.7f-t*(.8f+.9f*a),c0.y),wr(hs(j,4)*span,c0.z)};float dz=dot(p-C.o,C.f);splat(C,p,.018f+.030f*cl((3-dz)*.6f)+.012f*d,{.72f,.78f,1.05f},dz<3?.16f:.55f,dz<3);}
+ for(int j=0;j<120;j++){float u=fmodf(hs(j,1)+t*(.10f+.1f*hs(j,2)),1.f);float y=-18+u*19;S3 p={sinf(y*.9f)*.55f+sinf(t*1.5f+j)*(.3f+u),y,-8.2f-hs(j,4)*2.5f+(y<-3?(y+3)*.33f:0)};splat(C,p,.05f,{1.1f,.5f,2.f},1.0f*(1-u)*pulse);}
+}}

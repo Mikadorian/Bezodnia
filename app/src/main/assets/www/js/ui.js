@@ -528,7 +528,7 @@ const UI = (() => {
     });
     const begin = () => { Sound.init(); Sound.resume(); Sound.play('click'); startRun(); };
     $('btn-play').addEventListener('click', () => {
-      const go = () => { if (!Save.prologue) { Save.prologue = true; persist(); Intro.play(() => begin()); } else begin(); };
+      const go = () => { if (Save.introV !== 3) { Save.prologue = true; Save.introV = 3; persist(); Intro.play(() => begin()); } else begin(); };
       if (Save.run) confirmBox(T('new_run_q'), T('new_run_t'), go); else go();
     });
     $('btn-continue').addEventListener('click', () => { Sound.init(); Sound.resume(); Sound.play('click'); continueRun(); });
