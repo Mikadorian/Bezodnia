@@ -86,16 +86,20 @@ const ENEMIES = {
 // Герої. Стартове спорядження — у items.js
 const HEROES = {
   wanderer: { name: ['Мандрівник', 'Wanderer'], desc: ['Сільський хлопець, якого дзвін обрав першим. Посох, торба і впертість.', 'A village lad the bell chose first. A staff, a satchel and stubbornness.'],
-              hp: 100, cost: 0, bullet: '#8fd8ff',
+              hp: 100, cost: 0, bullet: '#8fd8ff', cls: ['Маг-Початківець', 'Novice Mage'], dots: [3, 5, 3],
+              abil: ['Посох Синього Кристала, Магічний бар\'єр', 'Blue Crystal Staff, Magic Barrier'],
               stats: [['Здоров\'я 100', 'Health 100'], ['Посох: збалансовані атаки', 'Staff: balanced attacks'], ['Без слабких місць', 'No weak spots']] },
   witch:    { name: ['Друїдка', 'Druid'], desc: ['Ельфійка з лісів над монастирем. Її сфери вибухають і палять.', 'An elf from the forests above the monastery. Her orbs explode and burn.'],
-              hp: 80, burn: 0.15, cost: 60, bullet: '#ff8cf0',
+              hp: 80, burn: 0.15, cost: 60, bullet: '#ff8cf0', cls: ['Відьма Природи', 'Nature Witch'], dots: [3, 5, 4],
+              abil: ['Магічна Сфера, Коріння, Зцілення', 'Magic Orb, Roots, Healing'],
               stats: [['Здоров\'я 80', 'Health 80'], ['Сфера: вибухи по площі', 'Orb: area explosions'], ['15% шанс підпалу', '15% ignite chance']] },
   warden:   { name: ['Слідопит', 'Ranger'], desc: ['Ельф-мисливець, що шукає зниклу сестру. Стріляє далеко і влучно.', 'An elven hunter searching for his lost sister. Shoots far and true.'],
-              hp: 95, crit: 0.1, dmgB: 0.1, spd: 1.06, cost: 100, bullet: '#ffd27a',
+              hp: 95, crit: 0.1, dmgB: 0.1, spd: 1.06, cost: 100, bullet: '#ffd27a', cls: ['Лучник', 'Archer'], dots: [4, 2, 5],
+              abil: ['Дальній бій, Стріла-Пронизувач, Пастки', 'Long range, Piercing Arrow, Traps'],
               stats: [['Здоров\'я 95', 'Health 95'], ['Лук: дальні стріли', 'Bow: long-range arrows'], ['+10% урону, +10% криту', '+10% damage, +10% crit']] },
   shade:    { name: ['Травниця', 'Herbalist'], desc: ['Дівчина з села під горою. Метає серпи і швидко загоює рани.', 'A girl from the village below the hill. Throws sickles and heals fast.'],
-              hp: 90, crit: 0.15, dashCd: 0.6, spd: 1.12, regen: 0.6, cost: 160, bullet: '#9aff8a',
+              hp: 90, crit: 0.15, dashCd: 0.6, spd: 1.12, regen: 0.6, cost: 160, bullet: '#9aff8a', cls: ['Жниця Трав', 'Herb Reaper'], dots: [5, 2, 4],
+              abil: ['Ближній бій, Швидкі серпи, Отруйні трави', 'Close combat, Swift sickles, Poison herbs'],
               stats: [['Здоров\'я 90, регенерація', 'Health 90, regeneration'], ['Серпи: дуже швидкі кидки', 'Sickles: very fast throws'], ['Ривок на 40% частіше', 'Dash 40% more often']] },
 };
 
@@ -113,7 +117,7 @@ const ACH = [
   { id: 'worlds', r: 40, n: ['Мандрівник світів', 'World Walker'], d: ['Побувай у 5 різних локаціях', 'Visit 5 different locations'], goal: () => [Object.keys(Save.biomes || {}).length, 5] },
   { id: 'items50', r: 30, n: ['Збирач', 'Collector'], d: ['Знайди 50 предметів', 'Find 50 items'], goal: () => [Save.stats.items, 50] },
   { id: 'legend', r: 40, n: ['Легенда', 'Legendary'], d: ['Знайди легендарний предмет', 'Find a legendary item'], goal: () => [Save.stats.legends || 0, 1] },
-  { id: 'armed', r: 60, n: ['У всеозброєнні', 'Fully Armed'], d: ['Одягни 4 епічні або кращі предмети одночасно', 'Wear 4 epic or better items at once'], goal: null },
+  { id: 'armed', r: 60, n: ['У всеозброєнні', 'Fully Armed'], d: ['Одягни 6 епічних або кращих речей одночасно', 'Wear 6 epic or better items at once'], goal: null },
   { id: 'scribe', r: 60, n: ['Літописець', 'Chronicler'], d: ['Збери всі сувої', 'Collect every scroll'], goal: () => [Save.lore, LORE.scrolls.length] },
   { id: 'souls', r: 50, n: ['Ловець душ', 'Soul Catcher'], d: ['Збери 1000 душ загалом', 'Gather 1000 souls in total'], goal: () => [Save.stats.totalSouls, 1000] },
   { id: 'roots', r: 40, n: ['Коріння знань', 'Roots of Knowledge'], d: ['Вивчи вершину будь-якої гілки дерева', 'Learn the final skill of any tree branch'], goal: () => [TREE.filter(b => b.nodes.some(n => n.tier === 3 && Save.meta[n.id])).length, 1] },
@@ -166,7 +170,7 @@ const nodeCost = (n, lvl) => Math.round(n.base * Math.pow(lvl + 1, 1.6));
 const nodeUnlocked = n => !n.req || n.req.some(r => (Save.meta[r] || 0) > 0);
 
 // ===== Збереження =====
-const SAVE_KEY = 'bezodnia_save_v1';
+const SAVE_KEY = 'bezodnia2_save_v1';
 const DEFAULT_SETTINGS = { music: 0.5, sfx: 0.8, vibration: true, shake: true, dmgNumbers: true, lighting: 'high', joystick: 'float', fps: false, lang: null };
 const DEFAULT_STATS = { runs: 0, kills: 0, bestFloor: 0, bosses: 0, totalSouls: 0, bestLevel: 0, playTime: 0, items: 0, legends: 0, wins: 0 };
 const freshSave = settings => ({ souls: 0, meta: {}, heroes: { wanderer: true }, hero: 'wanderer', stats: { ...DEFAULT_STATS }, settings, tutorial: false, prologue: false, lore: 0, run: null, ach: {}, biomes: {}, secretLore: 0 });
@@ -185,7 +189,7 @@ function loadSave() {
       };
       if (!HEROES[Save.hero]) Save.hero = 'wanderer';
       Save.ach = s.ach || {}; Save.biomes = s.biomes || {};
-      if (Save.run && (!Save.run.v || Save.run.v < 2)) Save.run = null; // забіги старої версії несумісні
+      if (Save.run && (!Save.run.v || Save.run.v < 3)) Save.run = null; // забіги старої версії несумісні
       // перенос зі старого «Вівтаря душ» (v1.0)
       const m = Save.meta;
       if (m.revive && !m.tarmor) m.tarmor = 1;

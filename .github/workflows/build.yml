@@ -25,19 +25,19 @@ jobs:
         run: ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Перейменувати
-        run: cp app/build/outputs/apk/release/app-release.apk "Bezodnia-v1.0.${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/release/app-release.apk "Bezodnia2-v2.0.${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Bezodnia-apk
-          path: Bezodnia-*.apk
+          name: Bezodnia2-apk
+          path: Bezodnia2-*.apk
 
       - name: Реліз
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Безодня v1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Безодня 2 — v2.0.${{ github.run_number }}
           body: |
             Збірка №${{ github.run_number }}. Завантаж APK нижче і встанови на телефон.
-          files: Bezodnia-*.apk
+          files: Bezodnia2-*.apk
           make_latest: true

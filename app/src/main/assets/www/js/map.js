@@ -241,6 +241,7 @@ function genMap(floor, boss, opts = {}) {
     else if (opts.secretScroll) m.secretScroll = { ...tileC(sc.cx + 1, sc.cy - 1), taken: false, hidden: true };
   }
   placeLights(m, B);
+  placeDecor(m);
   renderMap(m);
   return m;
 }
@@ -286,8 +287,10 @@ function hash(i, j, s = 0) { let h = (i * 374761393 + j * 668265263 + s * 214748
 
 // ---------- малювання текстур ----------
 function renderMap(m) {
-  const c = document.createElement('canvas'); c.width = MW * TP; c.height = MH * TP;
+  const c = document.createElement('canvas'); c.width = MW * TP * TPS; c.height = MH * TP * TPS;
   const g = c.getContext('2d'), B = m.biome, t = m.t, F = B.floor, Wl = B.wall;
+  g.scale(TPS, TPS); g.imageSmoothingEnabled = true;
+  const TI = ART.img.tiles, TS = TILESETS[B.id];
   g.fillStyle = '#060409'; g.fillRect(0, 0, c.width, c.height);
   const T = (i, j) => (i >= 0 && j >= 0 && i < MW && j < MH ? t[j * MW + i] : 0);
   const open = (i, j) => T(i, j) !== 0 && T(i, j) !== 5;
@@ -295,13 +298,13 @@ function renderMap(m) {
   const H = (i, j, k) => hash(i, j, k + m.floor * 7);
   for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
     const X = i * TP, Y = j * TP, v = T(i, j), r = H(i, j, 0);
-    if (v === 1 || v === 2 || v === 3) drawFloor(px, g, X, Y, i, j, F, r, H, open);
+    if (v === 1 || v === 2 || v === 3) { if (TI && TS) drawTileFloor(g, TI, TS, X, Y, i, j, H); else drawFloor(px, g, X, Y, i, j, F, r, H, open); }
     if (v === 2) drawWater(px, g, X, Y, i, j, B, H, T);
     else if (v === 3) drawLava(px, g, X, Y, i, j, H, T);
     else if (v === 4) drawChasm(px, g, X, Y, i, j, B, H, T);
     else if (v === 0 || v === 5) {
       if (Wl.k === 'tree') drawTree(px, g, X, Y, i, j, Wl, H, T);
-      else if (open(i, j + 1) && T(i, j + 1) !== 4) drawWallFace(px, g, X, Y, i, j, Wl, H, B);
+      else if (open(i, j + 1) && T(i, j + 1) !== 4) { if (TI && TS && TS.wall && Wl.k !== 'shelf') drawTileWall(g, TI, TS, X, Y, i, j, H, Wl); else drawWallFace(px, g, X, Y, i, j, Wl, H, B); }
       else {
         let edge = false; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) if (open(i + di, j + dj)) edge = true;
         if (edge) {
@@ -324,6 +327,78 @@ function renderMap(m) {
   // крони дерев зверху — з перекриттям
   if (Wl.k === 'tree') for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) if (T(i, j) === 0) drawCanopy(g, i * TP, j * TP, i, j, Wl, H, open);
   m.canvas = c;
+}
+
+// ---- Тайли з аркуша (v2) ----
+const TPS = 2; // роздільність карти: 2 пікселі полотна на піксель текстури
+// [рядок, стовпець, вага]; tint — відтінок біома; wall — фрагмент стіни
+const TILESETS = {
+  catacombs: { f: [[0, 0, 6], [0, 1, 6], [0, 2, 6], [0, 3, 6], [5, 0, 1], [5, 1, 1], [4, 0, 1], [4, 1, 1]], tint: null, wall: [0, 4] },
+  crypts:    { f: [[1, 0, 4], [1, 1, 5], [1, 2, 5], [0, 1, 3], [0, 2, 3]], tint: ['#3a8a8a', 0.28], wall: [0, 4] },
+  fungal:    { f: [[2, 0, 6], [1, 1, 4], [0, 3, 3], [2, 3, 2]], tint: ['#2ac0b0', 0.3], wall: [1, 4] },
+  forest:    { f: [[2, 1, 4], [2, 2, 3], [2, 3, 4], [2, 0, 5], [1, 1, 3]], tint: ['#5aa040', 0.3], wall: null },
+  ice:       { f: [[0, 0, 5], [0, 1, 5], [0, 2, 5], [1, 2, 3], [1, 0, 3]], tint: ['#7ac8ff', 0.5], wall: [0, 4] },
+  temple:    { f: [[5, 0, 2], [5, 1, 2], [5, 2, 2], [5, 3, 4], [0, 0, 4], [0, 2, 4]], tint: ['#e0b060', 0.5], wall: [0, 4] },
+  mines:     { f: [[3, 3, 6], [0, 2, 5], [4, 2, 3], [3, 2, 1]], tint: ['#c070ff', 0.2], wall: [1, 4] },
+  forge:     { f: [[4, 0, 4], [4, 1, 4], [4, 2, 4], [4, 3, 2], [0, 3, 3]], tint: ['#ff5a2a', 0.38], wall: [0, 4] },
+  library:   { f: [[0, 0, 5], [0, 1, 5], [5, 0, 1], [5, 2, 1], [0, 3, 3]], tint: ['#c08050', 0.45], wall: null },
+  abyss:     { f: [[3, 3, 6], [3, 2, 3], [1, 2, 3], [3, 0, 1], [3, 1, 1]], tint: ['#a050ff', 0.35], wall: [1, 4] },
+};
+function pickW(list, r) { const tot = list.reduce((a, x) => a + x[2], 0); let v = r * tot; for (const x of list) { v -= x[2]; if (v <= 0) return x; } return list[0]; }
+function drawTileFloor(g, TI, TS, X, Y, i, j, H) {
+  const [row, col] = pickW(TS.f, H(i, j, 41));
+  // текстуру трохи "зсуваємо", щоб плитки не повторювались
+  const fl = H(i, j, 43) > 0.5;
+  if (fl) { g.save(); g.translate(X + TP, Y); g.scale(-1, 1); g.drawImage(TI, col * 64 + 1, row * 64 + 1, 62, 62, 0, 0, TP, TP); g.restore(); }
+  else g.drawImage(TI, col * 64 + 1, row * 64 + 1, 62, 62, X, Y, TP, TP);
+  if (TS.tint) { g.globalCompositeOperation = 'color'; g.globalAlpha = TS.tint[1]; g.fillStyle = TS.tint[0]; g.fillRect(X, Y, TP, TP); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+  g.fillStyle = 'rgba(8,4,14,0.22)'; g.fillRect(X, Y, TP, TP);
+}
+function drawTileWall(g, TI, TS, X, Y, i, j, H, Wl) {
+  const [row, col] = TS.wall;
+  const ox = ((H(i, j, 51) * 3) | 0) * 8;
+  g.drawImage(TI, col * 64 + 6 + ox, row * 64 + 10, 32, 30, X, Y, TP, TP);
+  if (TS.tint) { g.globalCompositeOperation = 'color'; g.globalAlpha = TS.tint[1] * 0.8; g.fillStyle = TS.tint[0]; g.fillRect(X, Y, TP, TP); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; }
+  g.fillStyle = Wl.hi; g.fillRect(X, Y, TP, 1);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(X, Y + TP - 2, TP, 2);
+}
+
+// Декор кімнат: колони, бочки, рослини, кристали, прапори (не заважають рухові)
+const DECOR_SETS = {
+  catacombs: ['p16', 'p17', 'p18', 'p10', 'p12', 'p22', 'p29', 'p11'], crypts: ['p16', 'p18', 'p22', 'p30', 'p29', 'p31'],
+  fungal: ['p23', 'p24', 'p30', 'p31', 'q2', 'p22'], forest: ['p23', 'p24', 'p30', 'p31', 'q2', 'p11'],
+  ice: ['p26', 'p28', 'p17', 'p13', 'p22'], temple: ['p16', 'p17', 'p18', 'p29', 'p10', 'q3'],
+  mines: ['p26', 'p27', 'p28', 'q5', 'p11', 'p12', 'p10'], forge: ['p10', 'p12', 'p13', 'p17', 'q3', 'p11'],
+  library: ['p16', 'p18', 'p29', 'p10', 'p12'], abyss: ['p26', 'p27', 'p28', 'q5', 'p22', 'p18'],
+};
+const TALL_DECOR = { p16: 1, p17: 1, p18: 1, p26: 1, q5: 1, p29: 0 };
+function placeDecor(m) {
+  const t = m.t, B = m.biome, set = DECOR_SETS[B.id] || DECOR_SETS.catacombs;
+  m.decor = [];
+  const used = new Set();
+  const free = (i, j) => t[j * MW + i] === 1 && !used.has(j * MW + i);
+  m.rooms.forEach((r, ri) => {
+    const n = rndi(1, 3) + (r.w * r.h > 70 ? 1 : 0);
+    for (let k = 0; k < n * 4 && m.decor.length < 90; k++) {
+      // біля стін, щоб не перекривати бій
+      const i = r.x + rndi(0, r.w - 1), j = r.y + rndi(0, r.h - 1);
+      if (i < 1 || j < 1 || i >= MW - 1 || j >= MH - 1 || !free(i, j)) continue;
+      const wallN = t[(j - 1) * MW + i] === 0, wallS = t[(j + 1) * MW + i] === 0, wallW = t[j * MW + i - 1] === 0, wallE = t[j * MW + i + 1] === 0;
+      if (!(wallN || wallW || wallE)) continue;
+      const x = (i + 0.5) * TILE, y = (j + 0.5) * TILE;
+      if (Math.hypot(x - m.start.x, y - m.start.y) < TILE * 2 || Math.hypot(x - m.stairs.x, y - m.stairs.y) < TILE * 2) continue;
+      if (m.chests.some(c => Math.hypot(c.x - x, c.y - y) < TILE * 1.5)) continue;
+      used.add(j * MW + i);
+      const n2 = set[rndi(0, set.length - 1)];
+      m.decor.push({ x, y: y + TILE * 0.4, n: n2, sc: n2[0] === 'q' ? 0.34 : 0.62, flip: chance(0.5), tall: !!TALL_DECOR[n2] });
+      if (chance(0.5)) break;
+    }
+  });
+  // прапори на стінах
+  if (B.light === 'torch' || B.id === 'temple' || B.id === 'library')
+    for (let j = 1; j < MH - 1; j++) for (let i = 1; i < MW - 1; i++)
+      if (t[j * MW + i] === 0 && t[(j + 1) * MW + i] === 1 && chance(0.025) && !m.lights.some(l => Math.abs(l.x - (i + 0.5) * TILE) < TILE * 2 && Math.abs(l.y - (j + 0.7) * TILE) < TILE))
+        m.decor.push({ x: (i + 0.5) * TILE, y: (j + 0.95) * TILE, n: chance(0.5) ? 'p19' : 'p20', sc: 0.42, wall: true });
 }
 
 function drawFloor(px, g, X, Y, i, j, F, r, H, open) {

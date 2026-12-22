@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Безодня</title>
+<title>Безодня 2</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -15,12 +15,17 @@
 <div id="hud" class="hidden">
   <div id="hud-top">
     <div id="hud-left">
+      <div id="hud-por"></div>
+      <div id="hud-bars">
+      <div id="hud-name"></div>
       <div class="bar hp"><div id="hp-fill"></div><span id="hp-txt"></span></div>
       <div class="bar xp"><div id="xp-fill"></div><span id="lvl-txt"></span></div>
       <div id="buffs"></div>
+      </div>
     </div>
     <div id="hud-right">
-      <canvas id="minimap" width="128" height="128"></canvas>
+      <div id="floor-lbl"></div>
+      <div id="mm-wrap"><canvas id="minimap" width="128" height="128"></canvas></div>
       <div id="res"><span class="coin-i"></span><b id="coins">0</b><span class="soul-i"></span><b id="souls-run">0</b></div>
     </div>
   </div>
@@ -30,7 +35,7 @@
   <button id="btn-bag" aria-label="Gear"><span class="bag-i"></span><b id="bag-badge" class="hidden">0</b></button>
   <div id="joy-base"><div id="joy-knob"></div></div>
   <button id="btn-act" class="hidden"></button>
-  <button id="btn-dash"><span data-i18n="dash"></span></button>
+  <button id="btn-dash"><i id="dash-ic"></i><span data-i18n="dash"></span></button>
   <div id="toasts"></div>
 </div>
 <div id="hurt"></div>
@@ -41,9 +46,7 @@
 <section id="scr-menu" class="screen">
   <div class="menu-wrap">
     <div class="title">
-      <div id="menu-hero-pv" class="hero-pv"></div>
-      <h1 data-i18n="title"></h1>
-      <p class="sub" data-i18n="tagline"></p>
+      <h1 class="sr" data-i18n="title"></h1>
     </div>
     <div class="menu-btns">
       <button class="btn primary big hidden" id="btn-continue"></button>
@@ -76,8 +79,9 @@
 
 <!-- ============ Герої ============ -->
 <section id="scr-heroes" class="screen panel-screen">
-  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="heroes"></h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
-  <div class="list" id="hero-list"></div>
+  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="pick_hero"></h2><span class="wallet"><span class="soul-i"></span><b class="souls-total">0</b></span></header>
+  <p class="hsub" data-i18n="pick_hero_sub"></p>
+  <div id="hero-list"></div>
 </section>
 
 <!-- ============ Дерево навичок ============ -->
@@ -175,6 +179,7 @@
       <div class="slots" id="slots-r"></div>
     </div>
     <div class="pstats" id="gear-stats"></div>
+    <div id="set-info"></div>
     <div class="group"><span data-i18n="bag"></span> <span id="bag-count"></span></div>
     <div id="bag-grid"></div>
   </div>
@@ -210,7 +215,8 @@
 
 <script src="js/i18n.js"></script>
 <script src="js/data.js"></script>
-<script src="js/heroimg.js"></script>
+<script src="js/artmeta.js"></script>
+<script src="js/art.js"></script>
 <script src="js/biomes.js"></script>
 <script src="js/lore.js"></script>
 <script src="js/sprites.js"></script>

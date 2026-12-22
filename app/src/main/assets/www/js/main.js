@@ -6,7 +6,7 @@
   loadSave();
   setLang(Save.settings.lang || detectLang());
   buildSprites();
-  loadHeroImages(() => { G.heroesReady = true; });
+  loadArt(() => { G.heroesReady = true; if (UI.artReady) UI.artReady(); });
   resize();
   addEventListener('resize', resize);
   UI.init();

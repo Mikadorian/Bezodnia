@@ -1,0 +1,133 @@
+'use strict';
+// ===== Нова графіка (v2): атласи з аркушів Mikadorian, анімації героїв і монстрів =====
+
+const ART = { img: {}, ready: false, tint: {} };
+const HERO_IDS = ['wanderer', 'witch', 'warden', 'shade'];
+
+function loadArt(done) {
+  const files = ['mobs', 'props', 'tiles', 'ui'];
+  for (const h of HERO_IDS) files.push('hero_' + h, 'cloth_' + h, 'eq_' + h, 'set_' + h, 'por_' + h);
+  let left = files.length;
+  const fin = () => { if (--left === 0) { ART.ready = true; done && done(); } };
+  for (const f of files) {
+    const im = new Image();
+    im.onload = () => { ART.img[f] = im; fin(); };
+    im.onerror = fin;
+    im.src = 'v2/' + f + '.webp';
+  }
+}
+
+// Кадр атласу: [x, y, w, h, ox, oy]; ox — від центру, oy — від "підлоги" (ступень)
+function drawFrame(img, f, x, y, sc, flip, alpha = 1) {
+  if (!img || !f) return;
+  const [fx, fy, w, h, ox, oy] = f;
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  if (flip) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
+    ctx.drawImage(img, fx, fy, w, h, ox * sc, oy * sc, w * sc, h * sc);
+    ctx.restore();
+  } else ctx.drawImage(img, fx, fy, w, h, x + ox * sc, y + oy * sc, w * sc, h * sc);
+  if (alpha < 1) ctx.globalAlpha = 1;
+}
+// Білий силует кадру (спалах від удару)
+const FLASH_C = document.createElement('canvas');
+function drawFrameFlash(img, f, x, y, sc, flip, a) {
+  const [fx, fy, w, h, ox, oy] = f;
+  FLASH_C.width = w; FLASH_C.height = h;
+  const g = FLASH_C.getContext('2d');
+  g.drawImage(img, fx, fy, w, h, 0, 0, w, h);
+  g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#fff'; g.globalAlpha = a; g.fillRect(0, 0, w, h);
+  drawFrame(FLASH_C, [0, 0, w, h, ox, oy], x, y, sc, flip);
+}
+
+// ---------- Герої: атлас із перефарбованим одягом під нагрудник ----------
+const sat = (hex, k, v = 1) => {
+  const n = parseInt(hex.slice(1), 16); let r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  const m = (r + g + b) / 3; r = m + (r - m) * k; g = m + (g - m) * k; b = m + (b - m) * k;
+  const c = x => Math.max(0, Math.min(255, Math.round(x * v))).toString(16).padStart(2, '0');
+  return '#' + c(r) + c(g) + c(b);
+};
+function heroAtlas(hero, look) {
+  const base = ART.img['hero_' + hero];
+  if (!base) return null;
+  const key = hero + ':' + (look ? look.tier : 0);
+  if (!look || look.tier === 0) return base;
+  if (ART.tint[key]) return ART.tint[key];
+  const mask = ART.img['cloth_' + hero];
+  if (!mask) return base;
+  const col = look.col || ART_META.tiers[hero][look.tier];
+  const W = base.width, H = base.height;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.drawImage(base, 0, 0);
+  const l = document.createElement('canvas'); l.width = W; l.height = H;
+  const lg = l.getContext('2d');
+  lg.drawImage(base, 0, 0);
+  lg.globalCompositeOperation = 'color'; lg.fillStyle = sat(col, 1.9, 1.15); lg.fillRect(0, 0, W, H);
+  // маска одягу (альфа = тканина)
+  lg.globalCompositeOperation = 'destination-in';
+  lg.drawImage(mask, 0, 0, W, H);
+  g.drawImage(l, 0, 0);
+  // кешуємо тільки поточний вигляд героя, щоб не їсти пам'ять
+  for (const k in ART.tint) if (k.startsWith(hero + ':')) delete ART.tint[k];
+  ART.tint[key] = c;
+  return c;
+}
+function heroAnim(hero, name) { return ART_META.heroes[hero] && ART_META.heroes[hero][name]; }
+
+// ---------- Монстри ----------
+// a: анімований базовий тип (idle/walk/attack/hurt/death), v: статичний варіант з аркуша
+const MOB_ART = {
+  rat: { a: 'spider', h: 30 }, skel: { a: 'skel', h: 50 }, archer: { v: 'knight4', h: 52 }, slime: { a: 'slime', h: 38 },
+  ghost: { a: 'wraith', h: 52 }, bomber: { v: 'slime2', h: 40 }, cultist: { a: 'cultist', h: 52 }, golem: { v: 'knight0', h: 66 },
+  slimeling: { a: 'slime', h: 24 }, bat: { v: 'slime6', h: 30 }, drowned: { v: 'knight8', h: 54 }, shroom: { v: 'slime3', h: 40 },
+  puffer: { v: 'slime3', h: 28 }, spider: { a: 'spider', h: 36 }, wolf: { v: 'spider5', h: 36 }, treant: { v: 'spider6', h: 56 },
+  wisp: { v: 'wraith1', h: 44 }, icebat: { v: 'slime4', h: 28 }, yeti: { v: 'knight5', h: 66 }, wraith: { v: 'cultist4', h: 54 },
+  iceslime: { v: 'slime7', h: 40 }, scarab: { v: 'spider3', h: 26 }, mummy: { v: 'cultist5', h: 56 }, cgolem: { v: 'spider1', h: 60 },
+  gemslime: { v: 'slime0', h: 42 }, imp: { v: 'cultist3', h: 52 }, fgolem: { v: 'knight6', h: 66 }, book: { v: 'wraith8', h: 48 },
+  shadow: { v: 'cultist6', h: 52 }, eye: { v: 'slime9', h: 46 }, mimic: { v: 'slime5', h: 44 }, goldrat: { a: 'spider', h: 30, gold: true },
+};
+const BOSS_ART = {
+  king: { v: 'knight7' }, mother: { v: 'slime1' }, spiderqueen: { v: 'spider9' }, treant: { v: 'wraith0' }, yeti: { v: 'knight1' },
+  pharaoh: { v: 'cultist8' }, colossus: { v: 'slime8' }, smith: { v: 'knight2' }, devourer: { v: 'wraith7' }, heart: { v: 'wraith9' },
+};
+function mobFrames(art, anim) {
+  const M2 = ART_META.mobs;
+  if (art.v) return M2['v.' + art.v];
+  return M2[art.a + '.' + anim] || M2[art.a + '.idle'];
+}
+function mobHeight(art) {
+  const f = mobFrames(art, 'idle'); return f ? f[0][3] : 60;
+}
+
+// ---------- Ефекти (снаряди, удари, вибухи) ----------
+const HERO_FX = {
+  wanderer: { proj: 'fx0_0', hit: 'fx0_1', big: 'fx0_2', rot: true },
+  witch: { proj: 'fx1_0', hit: 'fx1_1', big: 'fx1_2', spin: false },
+  warden: { proj: 'fx2_0', hit: 'fx2_2', big: 'fx2_1', rot: true },
+  shade: { proj: 'fx3_0', hit: 'fx3_1', big: 'fx3_2', spin: true },
+};
+function propFrame(name) { const f = ART_META.props[name]; return f && f[0]; }
+// Спрайт з атласу пропсів із якорем по центру (ефекти) або по низу (предмети)
+function drawProp(name, x, y, sc, rot = 0, alpha = 1, flip = false) {
+  const f = propFrame(name), im = ART.img.props; if (!f || !im) return;
+  if (!rot) return drawFrame(im, f, x, y, sc, flip, alpha);
+  const [fx, fy, w, h, ox, oy] = f;
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); if (flip) ctx.scale(1, -1);
+  if (alpha < 1) ctx.globalAlpha = alpha;
+  ctx.drawImage(im, fx, fy, w, h, ox * sc, oy * sc, w * sc, h * sc);
+  ctx.restore();
+}
+function uiIcon(name) { return ART_META.ui[name]; }
+function uiIconStyle(name, px) {
+  const f = ART_META.ui[name]; if (!f) return '';
+  const sc = px / Math.max(f[2], f[3]);
+  return `background-image:url(v2/ui.webp);background-size:${1024 * sc}px auto;background-position:-${f[0] * sc}px -${f[1] * sc}px;width:${f[2] * sc}px;height:${f[3] * sc}px`;
+}
+
+function drawUiIcon(name, x, y, size) {
+  const f = ART_META.ui[name], im = ART.img.ui; if (!f || !im) return false;
+  const k = size / Math.max(f[2], f[3]);
+  ctx.drawImage(im, f[0], f[1], f[2], f[3], x - f[2] * k / 2, y - f[3] * k / 2, f[2] * k, f[3] * k);
+  return true;
+}
+const BUFF_ICON = { rage: 'pot_red', haste: 'pot_blue', shield: 'pot_purple', bomb: 'sk_w3' };

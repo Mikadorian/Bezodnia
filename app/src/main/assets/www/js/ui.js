@@ -17,14 +17,25 @@ const UI = (() => {
   function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; }
   const souls = () => document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
   const fakeHero = id => ({ hero: id, gear: startGear(id) });
-  const heroCard = id => { const im = new Image(); im.src = 'img/' + id + '_card.png'; im.alt = L(HEROES[id].name); im.className = 'card-img'; return im; };
+  const heroCard = id => { const im = new Image(); im.src = 'v2/full_' + id + '.webp'; im.alt = L(HEROES[id].name); im.className = 'card-img'; return im; };
+  const dots = n => Array.from({ length: 5 }, (_, i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('');
+  // Прев'ю героя з атласу (з одягом поточного нагрудника)
+  function heroPreview(hero, look, h = 150, anim = 'walk_front', fi = 0) {
+    const c = document.createElement('canvas'); c.className = 'hero-cv';
+    const fr = heroAnim(hero, anim), img = heroAtlas(hero, look);
+    if (!fr || !img) return c;
+    const f = fr[fi], sc = h / 150, W = Math.ceil(f[2] * sc) + 8, H = Math.ceil(h * 1.08);
+    c.width = W; c.height = H;
+    const g = c.getContext('2d');
+    g.drawImage(img, f[0], f[1], f[2], f[3], (W - f[2] * sc) / 2, H - 2 + f[5] * sc, f[2] * sc, f[3] * sc);
+    return c;
+  }
 
+  const DASH_ICON = { wanderer: 'sk_w2', witch: 'sk_d3', warden: 'sk_s1', shade: 'sk_t3' };
   // ---------- Меню ----------
   function renderMenu() {
     souls();
     $('menu-hero').textContent = L(HEROES[Save.hero].name);
-    const pv = $('menu-hero-pv'); pv.innerHTML = '';
-    pv.appendChild(heroCard(Save.run ? Save.run.P.hero : Save.hero));
     const c = $('btn-continue');
     c.classList.toggle('hidden', !Save.run);
     if (Save.run) c.textContent = T('continue', Save.run.R.floor, L(HEROES[Save.run.P.hero].name));
@@ -35,13 +46,14 @@ const UI = (() => {
     const box = $('hero-list'); box.innerHTML = '';
     for (const [id, h] of Object.entries(HEROES)) {
       const owned = !!Save.heroes[id], sel = Save.hero === id;
-      const card = document.createElement('div'); card.className = 'card hero' + (sel ? ' sel' : '');
-      const pv = document.createElement('div'); pv.className = 'pv'; pv.appendChild(heroCard(id));
-      if (!owned) pv.classList.add('locked');
-      const info = document.createElement('div'); info.className = 'info';
-      info.innerHTML = `<h3>${esc(L(h.name))}</h3><p>${esc(L(h.desc))}</p><ul>${h.stats.map(s => `<li>${esc(L(s))}</li>`).join('')}</ul>`;
-      const btn = document.createElement('button'); btn.className = 'btn small' + (sel ? ' ghost' : owned ? '' : ' gold');
-      if (sel) { btn.textContent = T('selected'); btn.disabled = true; }
+      const card = document.createElement('div'); card.className = 'hcard' + (sel ? ' sel' : '') + (owned ? '' : ' locked');
+      card.innerHTML = `<h3>${esc(L(h.name))}</h3><p class="cls">${esc(T('class_word'))}: ${esc(L(h.cls))}</p>
+        <div class="pv"></div>
+        <div class="dots"><span>${esc(T('st_hp'))}</span><b>${dots(h.dots[0])}</b><span>${esc(T('st_magic'))}</span><b>${dots(h.dots[1])}</b><span>${esc(T('st_speed'))}</span><b>${dots(h.dots[2])}</b></div>
+        <p class="abil">${esc(L(h.abil))}</p><p class="desc">${esc(L(h.desc))}</p>`;
+      card.querySelector('.pv').appendChild(heroCard(id));
+      const btn = document.createElement('button'); btn.className = 'btn small' + (sel ? ' chosen' : owned ? '' : ' gold');
+      if (sel) { btn.innerHTML = `${esc(T('selected'))}<small>${esc(T('ready'))}</small>`; btn.disabled = true; }
       else if (owned) { btn.textContent = T('select'); btn.onclick = () => { Save.hero = id; persist(); Sound.play('click'); renderHeroes(); }; }
       else {
         btn.innerHTML = `${esc(T('unlock'))} · ${h.cost} <span class="soul-i"></span>`;
@@ -51,8 +63,9 @@ const UI = (() => {
           Save.souls -= h.cost; Save.heroes[id] = true; Save.hero = id; persist(); Sound.play('level'); checkAch(); renderHeroes();
         };
       }
-      info.appendChild(btn);
-      card.append(pv, info); box.appendChild(card);
+      card.onclick = e => { if (e.target === card || e.target.closest('.pv')) { if (owned && !sel) btn.click(); } };
+      card.appendChild(btn);
+      box.appendChild(card);
     }
     souls();
   }
@@ -198,7 +211,8 @@ const UI = (() => {
   function slotTile(slot) {
     const it = P.gear[slot];
     const el = document.createElement('button'); el.className = 'slot' + (it ? '' : ' empty') + (itemSel && itemSel.where === 'eq' && itemSel.slot === slot ? ' sel' : '');
-    if (it) { el.style.setProperty('--c', RARITY[it.rar].c); el.appendChild(itemIcon(it, 5)); }
+    if (it) { el.style.setProperty('--c', itemColor(it)); el.appendChild(iconEl(it, 52)); }
+    else { const e = document.createElement('i'); e.className = 'ico empty-ico'; el.appendChild(e); }
     const lb = document.createElement('span'); lb.textContent = it ? itemName(it) : L(SLOT_NAMES[slot]); el.appendChild(lb);
     el.onclick = () => { if (!it) return; itemSel = { where: 'eq', slot }; Sound.play('click'); renderGear(); };
     return el;
@@ -208,27 +222,34 @@ const UI = (() => {
     P.newItems = 0;
     $('gear-coins').textContent = R.coins;
     const l = $('slots-l'), r = $('slots-r'); l.innerHTML = ''; r.innerHTML = '';
-    l.append(slotTile('head'), slotTile('armor')); r.append(slotTile('weapon'), slotTile('charm'));
-    const doll = $('doll'); doll.innerHTML = ''; const dd = P.dir; P.dir = 'front'; doll.appendChild(spritePreview(heroSprite(P), 2)); P.dir = dd;
+    l.append(slotTile('head'), slotTile('body'), slotTile('hands')); r.append(slotTile('weapon'), slotTile('legs'), slotTile('jewel'));
+    const doll = $('doll'); doll.innerHTML = ''; doll.appendChild(heroPreview(P.hero, P.look, 170));
     $('gear-stats').innerHTML = statRows().map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join('');
-    $('bag-count').textContent = P.bag.length + '/12';
+    // прогрес наборів
+    const sc = setCounts(P);
+    $('set-info').innerHTML = Object.keys(sc).length ? Object.entries(sc).map(([si, n]) => {
+      const sd = SETS[P.hero][si];
+      const tiers = sd.bonus.map((b, k) => `<li class="${n >= (k + 1) * 2 ? 'on' : ''}"><b>${(k + 1) * 2}</b> ${Object.entries(b).map(([st, v]) => esc(L(STATS[st].n)) + ' ' + esc(STATS[st].fmt(v))).join(', ')}</li>`).join('');
+      return `<div class="setbox" style="--c:${sd.col}"><h4>«${esc(L(sd.n))}» <small>${n}/6</small></h4><ul>${tiers}</ul></div>`;
+    }).join('') : '';
+    $('bag-count').textContent = P.bag.length + '/16';
     const g = $('bag-grid'); g.innerHTML = '';
     if (!P.bag.length) g.innerHTML = `<p class="muted">${esc(T('bag_empty'))}</p>`;
     P.bag.forEach((it, i) => {
-      const el = document.createElement('button'); el.className = 'bagit' + (itemSel && itemSel.where === 'bag' && itemSel.i === i ? ' sel' : '');
-      el.style.setProperty('--c', RARITY[it.rar].c); el.appendChild(itemIcon(it, 5));
+      const el = document.createElement('button'); el.className = 'bagit' + (itemSel && itemSel.where === 'bag' && itemSel.i === i ? ' sel' : '') + (it.set ? ' setit' : '');
+      el.style.setProperty('--c', itemColor(it)); el.appendChild(iconEl(it, 56));
       const cur = P.gear[it.slot];
-      if (cur && gearScore(it) > gearScore(cur)) { const up = document.createElement('i'); up.className = 'up'; up.textContent = '▲'; el.appendChild(up); }
+      if (!cur || gearScore(it) > gearScore(cur)) { const up = document.createElement('i'); up.className = 'up'; up.textContent = '▲'; el.appendChild(up); }
       el.onclick = () => { itemSel = { where: 'bag', i }; Sound.play('click'); renderGear(); };
       g.appendChild(el);
     });
     renderItemSheet();
   }
-  // грубa оцінка, щоб підсвітити покращення
+  // груба оцінка, щоб підсвітити покращення
   function gearScore(it) {
-    let s = 0; const w = { dmg: 100, rate: 90, crit: 80, critdmg: 25, hp: 1, armor: 6, regen: 10, speed: 40, magnet: 10, xp: 30, coins: 20, leech: 300, burn: 40 };
+    let s = it.tier * 12 + (it.set ? 30 : 0); const w = { dmg: 100, rate: 90, crit: 80, critdmg: 25, hp: 1, armor: 6, regen: 10, speed: 40, magnet: 10, xp: 30, coins: 20, leech: 300, burn: 40, frost: 40 };
     for (const [k, v] of Object.entries(it.stats)) s += (w[k] || 0) * v;
-    if (it.slot === 'weapon') s += it.power * WEAPONS[it.type].dmg * WEAPONS[it.type].rate * 60;
+    if (it.slot === 'weapon') s += it.power * 60;
     return s;
   }
   function renderItemSheet() {
@@ -238,17 +259,17 @@ const UI = (() => {
     if (itemSel && itemSel.where === 'eq') it = P.gear[itemSel.slot];
     if (!it) { box.classList.remove('on'); box.innerHTML = ''; return; }
     const cur = itemSel.where === 'bag' ? P.gear[it.slot] : null;
-    const rc = RARITY[it.rar].c;
+    const rc = itemColor(it);
     let html = `<button class="sheet-x" aria-label="Close">×</button><div class="is-head" style="--c:${rc}"><div class="is-ic"></div><div><h3 style="color:${rc}">${esc(itemName(it))}</h3>
-      <p class="muted">${esc(L(RARITY[it.rar].n))} · ${esc(L(SLOT_NAMES[it.slot]))} · ${esc(T('ilvl', it.lvl))}</p></div></div>`;
-    if (it.slot === 'weapon') html += `<p class="winfo">${esc(L(WEAPONS[it.type].info))}</p>`;
+      <p class="muted">${esc(itemSub(it))} · ${esc(T('ilvl', it.lvl))}</p></div></div>`;
+    if (it.set) { const sd = setDef(it); html += `<p class="winfo" style="color:${sd.col}">${esc(T('set_hint'))}</p>`; }
     const lines = itemLines(it), curMap = cur ? Object.fromEntries(itemLines(cur)) : {};
     html += `<div class="is-stats">${lines.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b>${cur ? cmp(v, curMap[k]) : ''}</div>`).join('')}`;
     if (cur) for (const [k, v] of itemLines(cur)) if (!lines.some(l => l[0] === k)) html += `<div class="lost"><span>${esc(k)}</span><b>—</b><em class="dn">${esc(v)}</em></div>`;
     html += `</div>`;
     if (cur) html += `<p class="muted">${esc(T('equipped_now', itemName(cur)))}</p>`;
     box.innerHTML = html;
-    box.querySelector('.is-ic').appendChild(itemIcon(it, 6));
+    box.querySelector('.is-ic').appendChild(iconEl(it, 64));
     box.querySelector('.sheet-x').onclick = () => { itemSel = null; renderGear(); };
     if (itemSel.where === 'bag') {
       const row = document.createElement('div'); row.className = 'row2';
@@ -262,6 +283,14 @@ const UI = (() => {
       sv.innerHTML = `${esc(T('salvage'))} · +${itemValue(it)} <span class="coin-i"></span>`;
       sv.onclick = () => { P.bag.splice(itemSel.i, 1); R.coins += itemValue(it); Sound.play('coin'); itemSel = null; renderGear(); };
       row.append(eq, sv); box.appendChild(row);
+    } else if (it.slot !== 'weapon' && it.slot !== 'body') {
+      const un = document.createElement('button'); un.className = 'btn';
+      un.textContent = T('unequip');
+      un.onclick = () => {
+        if (P.bag.length >= 16) { toast(T('bag_full_short'), '#ff7a7a', 1400); return; }
+        P.bag.push(it); P.gear[it.slot] = null; applyGear(P); Sound.play('click'); itemSel = null; renderGear();
+      };
+      box.appendChild(un);
     }
     box.classList.add('on');
   }
@@ -314,7 +343,10 @@ const UI = (() => {
     $('hp-fill').style.width = (hpK * 100) + '%';
     $('hp-txt').textContent = Math.ceil(Math.max(0, P.hp)) + ' / ' + Math.round(P.maxHp);
     $('xp-fill').style.width = Math.min(100, P.xp / xpNeed(P.level) * 100) + '%';
-    $('lvl-txt').textContent = T('lvl_short', P.level) + ' · ' + T('floor', R.floor);
+    $('lvl-txt').textContent = T('lvl_short', P.level);
+    const fl = T('floor', R.floor).toUpperCase() + ': ' + (M ? L(M.biome.name).toUpperCase() : '');
+    if ($('floor-lbl').textContent !== fl) $('floor-lbl').textContent = fl;
+    const pi = 'v2/por_' + P.hero + '.webp'; if ($('hud-por').dataset.h !== P.hero) { $('hud-por').dataset.h = P.hero; $('hud-por').style.backgroundImage = `url(${pi})`; $('hud-name').textContent = L(HEROES[P.hero].name); $('btn-dash').style.setProperty('--ic', `url(v2/ui.webp)`); $('dash-ic').style.cssText = uiIconStyle(DASH_ICON[P.hero], 46); }
     $('coins').textContent = R.coins; $('souls-run').textContent = R.souls;
     const dk = P.dashCd > 0 ? 1 - P.dashCd / (2.4 * P.dashCdMul) : 1;
     $('btn-dash').style.setProperty('--k', (dk * 360) + 'deg');
