@@ -7,7 +7,6 @@ const L = o => (o == null ? '' : Array.isArray(o) ? (LANG === 'en' ? o[1] : o[0]
 const STR = {
   uk: {
     play: 'Грати', go_on: 'Продовжити', exit: 'Вихід', exit_q: 'Вийти з гри?', exit_t: 'Прогрес збережено.', skills_short: 'Навички', depth_n: 'Глибина: {0} / 100', best_t: 'рекорд {0}', floor_time: 'Поверх {0} пройдено за {1}', floor_time_rec: 'Поверх {0}: новий рекорд {1}!',
-    secret_near: 'Звідкись тягне протягом. Тут є сховок: шукай стіну, що світиться', secret_wall: 'За цією стіною порожньо. Іди за вогниками!', secret_map: 'Стихло. Сховок позначено на мапі знаком ?',
     lot_title: 'Лотерея навичок', lot_before: 'Попереду', lot_hint: 'Перше обертання безкоштовне. Навичка лишиться з тобою до кінця забігу.', lot_spin: 'Крутити', lot_again: 'Ще раз', lot_have: 'є {0}', lot_done: 'Спроби скінчились', lot_fight: 'До бою!',
     title: 'Безодня', tagline: 'Спустись якомога глибше', new_run: 'Новий забіг', continue: 'Продовжити · поверх {0} · {1}',
     heroes: 'Герої', tree: 'Дерево навичок', chronicle: 'Хроніка', records: 'Рекорди', settings: 'Налаштування', menu: 'Меню',
@@ -52,7 +51,6 @@ const STR = {
   },
   en: {
     play: 'Play', go_on: 'Continue', exit: 'Exit', exit_q: 'Quit the game?', exit_t: 'Your progress is saved.', skills_short: 'Skills', depth_n: 'Depth: {0} / 100', best_t: 'best {0}', floor_time: 'Floor {0} cleared in {1}', floor_time_rec: 'Floor {0}: new record {1}!',
-    secret_near: 'A draft from somewhere. There is a hideout here: look for a glowing wall', secret_wall: 'This wall sounds hollow. Follow the sparks!', secret_map: 'Silence. The hideout is marked with ? on the map',
     lot_title: 'Skill Lottery', lot_before: 'Ahead:', lot_hint: 'The first spin is free. The skill stays with you until the end of the run.', lot_spin: 'Spin', lot_again: 'Spin again', lot_have: 'you have {0}', lot_done: 'No spins left', lot_fight: 'To battle!',
     title: 'Abyss', tagline: 'Descend as deep as you dare', new_run: 'New run', continue: 'Continue · floor {0} · {1}',
     heroes: 'Heroes', tree: 'Skill tree', chronicle: 'Chronicle', records: 'Records', settings: 'Settings', menu: 'Menu',

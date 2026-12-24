@@ -98,7 +98,17 @@ function newPlayer(heroId) {
 
 // Складність: у скільки разів більше ворогів і наскільки вони сильніші.
 // Досвід і дрібна здобич з одного ворога зменшені, щоб подвоєна кількість не розкормила героя.
-const DIFF = { count: 2, hp: 2, dmg: 2, bossHp: 3, bossDmg: 3, drop: 0.6 };
+const DIFF = { count: 2, hp: 2.4, dmg: 2.3, bossHp: 3.6, bossDmg: 3.3, drop: 0.6 };
+// Безодня міцнішає разом із героєм: рахуємо його реальну силу й живучість і піднімаємо ворогів слідом.
+// Степінь менший за 1, тож прокачка все одно вигідна, але бої лишаються боями.
+function heroPower() {
+  if (!P) return { hp: 1, dmg: 1, bhp: 1, bdmg: 1 };
+  const w = WEAPONS[P.wtype], n = P.projectiles + w.proj;
+  const dps = P.baseDmg * P.dmgMul * P.rateMul * w.rate / P.baseRate * (1 + (n - 1) * 0.6) * (P.twin ? 1.2 : 1) * (1 + P.crit * (P.critMul - 1)) * (1 + P.chain * 1.5 + P.burn * 0.5 + P.orbit * 0.12);
+  const heal = P.leech * dps * 0.7 + P.regen, ehp = P.maxHp / Math.max(0.3, 1 - P.armor * 0.06) * (1 + heal * 8 / P.maxHp);
+  const a = Math.max(1, dps / 25), b = Math.max(1, ehp / 110);
+  return { hp: Math.pow(a, 0.52), bhp: Math.pow(a, 0.7), dmg: Math.pow(b, 0.55), bdmg: Math.pow(b, 0.6) };
+}
 const xpNeed = lv => Math.floor(5 + lv * 5 + lv * lv * 0.6);
 
 function holidayFlags() {
@@ -173,7 +183,6 @@ function loadFloor(n) {
   UI.setBoss(null);
   checkAch();
   saveRun();
-  if (M.secret) setTimeout(() => { if (G.state === 'play' && R.floor === n && M.secret && M.secret.hidden) UI.toast(T('secret_near'), '#ffd27a', 4200); }, 4200);
   const fight = () => { if (G.noCine) UI.floorBanner(n, L(bossFor(n).name), true, L(LORE.bossIntro[bossIndex(n)])); else bossCinematic(n); };
   // перед головним босом — лотерея навичок (раз на поверх, навіть якщо забіг перезапущено)
   if (boss) { if (G.noLotto || R.lotto === n) fight(); else UI.openLottery(n, fight); }
@@ -202,11 +211,12 @@ function spawnEnemies(n) {
 }
 
 function makeEnemy(type, x, y, elite) {
+  const hw = heroPower();
   const d = ENEMIES[type];
   const f = R.floor - 1, fs = 1 + f * 0.15 + f * f * 0.0009, ds = 1 + f * 0.07 + f * f * 0.0003, ss = 1 + Math.min(0.3, f * 0.004);
   const e = {
     type, d, x, y, elite, r: d.r * (elite ? 1.3 : 1) * (d.scale || 1),
-    hp: d.hp * fs * (elite ? 3 : 1) * (d.flee ? 1 : DIFF.hp), dmg: d.dmg * ds * (elite ? 1.35 : 1) * DIFF.dmg, spd: d.spd * ss * rand(0.88, 1.12),
+    hp: d.hp * fs * (elite ? 3 : 1) * (d.flee ? 1 : DIFF.hp * hw.hp), dmg: d.dmg * ds * (elite ? 1.35 : 1) * DIFF.dmg * hw.dmg, spd: d.spd * ss * rand(0.88, 1.12),
     sc: 3 * (d.scale || 1) * (elite ? 1.3 : 1), spr: d.spr,
     aggro: false, cd: rand(0.5, 2), flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, shots: 0, face: 1, bob: Math.random() * 6, wx: 0, wy: 0, wt: 0, dead: false,
@@ -223,7 +233,7 @@ function spawnMini(n) {
   if (!best) return;
   const e = {
     type: 'boss', boss: true, mini: true, def, bi: 0, d: { col: def.col, xp: 20, fly: !!def.fly }, name: def.name, x: best.x, y: best.y,
-    r: 29, sc: 4, hp: DIFF.bossHp * 260 * (1 + lvl * 0.8), dmg: DIFF.bossDmg * 11 * (1 + lvl * 0.4), spd: def.spd,
+    r: 29, sc: 4, hp: DIFF.bossHp * heroPower().bhp * 260 * (1 + lvl * 0.8), dmg: DIFF.bossDmg * heroPower().bdmg * 11 * (1 + lvl * 0.4), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -238,7 +248,7 @@ function spawnBoss(n) {
   const c = M.rooms[1];
   const e = {
     type: 'boss', boss: true, def, bi, d: { col: def.col, xp: 40, fly: !!def.fly }, name: def.name, x: (c.x + c.w / 2) * TILE, y: (c.y + 6) * TILE,
-    r: BOSS_ORDER[bi] === 'lord' ? 48 : 42, sc: def.scale, spr: def.spr, hp: DIFF.bossHp * 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: DIFF.bossDmg * 14 * (1 + lvl * 0.42), spd: def.spd,
+    r: BOSS_ORDER[bi] === 'lord' ? 48 : 42, sc: def.scale, spr: def.spr, hp: DIFF.bossHp * heroPower().bhp * 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: DIFF.bossDmg * heroPower().bdmg * 14 * (1 + lvl * 0.42), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -349,7 +359,7 @@ function hurtPlayerFn(dmg, src) {
     if (P.shield <= 0) delete P.buffs.shield;
     return;
   }
-  dmg *= Math.max(0.3, 1 - P.armor * 0.06);
+  dmg = Math.min(dmg * Math.max(0.3, 1 - P.armor * 0.06), P.maxHp * 0.55); // з повного здоров'я один удар не вбиває
   P.hp -= dmg; P.inv = 0.6; P.hurtT = 0.3; R.combo = 0; R.hitFloor = true; G.lastHit = src ? (src.boss ? 'boss' : src.type) : 'bullet';
   if (src && src.d && src.d.chill) { P.slowT = 1.2; Sound.play('ice'); }
   if (src && !src.boss) Sound.play(mobSnd(src)[1]);
@@ -981,7 +991,7 @@ const BUFFS = {
 function applyBuff(k) {
   const b = BUFFS[k];
   if (k === 'shield') { P.shield = 3; P.buffs.shield = 1; Sound.play('shield'); }
-  else if (k === 'bomb') { novaBlast(300, 60 + R.floor * 12, '#ff9a3a'); Sound.play('boom'); shake(12); }
+  else if (k === 'bomb') { novaBlast(300, Math.max(60 + R.floor * 12, playerDamage() * 14), '#ff9a3a'); Sound.play('boom'); shake(12); }
   else { P.buffs[k] = b.t; Sound.play('potion'); }
   UI.toast(L(b.n) + ' · ' + L(b.d), b.col, 1800);
   vibrate(20);
@@ -1001,7 +1011,6 @@ function updateObjects(dt) {
   else if (M.sign && !M.sign.hidden && d2(M.sign.x, M.sign.y, P.x, P.y) < 48 * 48) act = { k: 'sign', txt: T('read_sign') };
   else { const sh = M.shrine; if (sh && !sh.used && d2(sh.x, sh.y, P.x, P.y) < 46 * 46) act = { k: 'shrine', txt: T('shrine_btn', shrineCost()) }; }
   G.act = act;
-  if (sc && sc.hidden) secretHints(sc);
   UI.setAction(act ? act.txt : null);
   // привид для терплячих
   if (P.idleT > 40 && !R.ghostSeen && !E.some(e => !e.dead && e.aggro && d2(e.x, e.y, P.x, P.y) < 400 * 400)) {
@@ -1011,19 +1020,6 @@ function updateObjects(dt) {
     Sound.play('souls'); unlockAch('patience');
   }
   if (M.stairsOpen && G.fadeDir === 0 && d2(M.stairs.x, M.stairs.y, P.x, P.y) < 20 * 20) descend();
-}
-// Підказки до схованки: світлячки летять до тріснутої стіни, стук за каменем, позначка на мапі
-function secretHints(sc) {
-  const x = (sc.ex + 0.5) * TILE, y = (sc.ey + 0.5) * TILE, dist = Math.hypot(x - P.x, y - P.y);
-  if (!sc.known && !E.some(e => !e.dead && !e.d.flee)) { sc.known = true; UI.toast(T('secret_map'), '#ffd27a', 3600); Sound.play('shrine', { v: 0.4 }); }
-  if (dist > 340) return;
-  if (!sc.seen && dist < 260) { sc.seen = sc.known = true; UI.toast(T('secret_wall'), '#ffd27a', 3600); vibrate(30); }
-  if (!(sc.knT > G.t)) { sc.knT = G.t + 3.2; Sound.at('knock', x, y, 0.55, 0.7); }
-  if (!(sc.flyT > G.t)) {
-    sc.flyT = G.t + 0.16; const a = Math.random() * 6.28, l = Math.min(dist, 170), k = 1.35;
-    const sx = P.x + Math.cos(a) * 16, sy = P.y + Math.sin(a) * 16, dx = x - sx, dy = y - sy, dl = Math.hypot(dx, dy) || 1;
-    PT.push({ x: sx, y: sy, vx: dx / dl * l * 3 / k, vy: dy / dl * l * 3 / k, t: 0, life: k, col: '#ffd27a', size: 3, glow: true });
-  }
 }
 function doAction() {
   if (G.state !== 'play' || !G.act) return;
@@ -1235,6 +1231,7 @@ function render() {
     else { ctx.globalCompositeOperation = 'lighter'; drawGlow('#ff6a1a', X + 16, Y + 16, 22, 0.25 + Math.sin(T * 3 + h * 7) * 0.12); ctx.globalCompositeOperation = 'source-over';
       if (Math.random() < 0.004) particles(X + rand(4, 28), Y + rand(4, 28), '#ffb347', 2, 30, 0.6, 2, true); }
   }
+  if (M.clues && M.secret) drawClues(M.clues, vis, T);
   // джерела світла
   for (const l of M.lights) if (vis(l.x, l.y)) drawLight(l, T);
   if (M.scroll && !M.scroll.taken && vis(M.scroll.x, M.scroll.y)) drawScroll(M.scroll, T);
@@ -1339,7 +1336,6 @@ function render() {
   }
 
   renderLighting(cx, cy, T);
-  drawSecretWall(T);
 
   // екранний простір
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1372,24 +1368,23 @@ function render() {
   if (Save.settings.fps) { ctx.font = `600 ${11 * DPR}px monospace`; ctx.fillStyle = '#9f9'; ctx.textAlign = 'left'; ctx.fillText(fpsShow + ' fps', 8 * DPR, H - 12 * DPR); }
 }
 
-// Тріснута стіна світиться зсередини: далеко ледь-ледь, поруч яскраво
-function drawSecretWall(T) {
-  const sc = M.secret; if (!sc || !sc.hidden || !P || M.t[sc.ey * MW + sc.ex] !== 5) return;
-  const X = sc.ex * TILE, Y = sc.ey * TILE, d = Math.hypot(X + 16 - P.x, Y + 16 - P.y), near = clamp(1.35 - d / 420, 0.45, 1), a = near * (0.78 + Math.sin(T * 2.6) * 0.22);
-  ctx.setTransform(S, 0, 0, S, W / 2 - cam.x * S, H / 2 - cam.y * S);
-  ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffb347', X + 16, Y + 18, 62, a * 0.8);
-  ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-  const path = () => { ctx.beginPath(); for (const l of CRACK) { ctx.moveTo(X + l[0], Y + l[1]); for (let i = 2; i < l.length; i += 2) ctx.lineTo(X + l[i], Y + l[i + 1]); } ctx.stroke(); };
-  ctx.globalAlpha = 0.75; ctx.strokeStyle = '#0a0508'; ctx.lineWidth = 4; path();
-  ctx.globalAlpha = a; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2.6; path();
-  ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#fff2c8'; ctx.lineWidth = 0.8; path();
-  ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
+// Дрібні невідповідності біля схованки: нічого не світиться навмисно, просто щось не на своєму місці
+function drawClues(cl, vis, T) {
+  for (const c of cl) {
+    if (!vis(c.x, c.y)) continue;
+    if (c.k === 'dead') { const n = c.fl ? 'p25' : 'p21', sc = c.fl ? 0.42 : 0.55, s = oddSprite(n, '', c.fl ? 27 : 24); if (s) ctx.drawImage(s, c.x - s.width * sc / 2, c.y + 12 - s.height * sc, s.width * sc, s.height * sc);
+      if (Math.random() < 0.05 && PT.length < 400) PT.push({ x: c.x, y: c.y - (c.fl ? 10 : 4), vx: rand(-3, 3), vy: -26, t: 0, life: 1.3, col: '#6a6470', size: 2.5 }); }
+    else if (c.k === 'tilt') drawProp(c.n, c.x, c.y, 0.42, 0.26 * c.s + Math.sin(T * 1.3) * 0.03);
+    else if (c.k === 'prop') { shadow(c.x, c.y - 2, 10); drawProp(c.n, c.x, c.y, c.sc, 0, 1, c.s < 0); }
+    else if (c.k === 'steps') { ctx.fillStyle = 'rgba(8,5,10,0.42)'; for (let i = 0; i < 7; i++) { const d = 10 + i * 11, s = i % 2 ? 4 : -4, x = c.x - c.dx * d - c.dy * s, y = c.y - c.dy * d + c.dx * s; if (solidAt(x, y)) break; ctx.globalAlpha = 1 - i * 0.11; ctx.beginPath(); ctx.ellipse(x, y, c.dx ? 4 : 2.2, c.dx ? 2.2 : 4, 0, 0, 6.3); ctx.fill(); } ctx.globalAlpha = 1; }
+    else if (c.k === 'scrape') { ctx.strokeStyle = 'rgba(205,190,165,0.22)'; ctx.lineWidth = 1.2; const a = Math.atan2(-c.dy, -c.dx); for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(c.x + c.dy * 15, c.y + c.dx * 15, 13 + i * 5, a - 0.15 - i * 0.05, a + 0.95, false); ctx.stroke(); } }
+    else if (c.k === 'rubble') { for (let i = 0; i < 7; i++) { const h = hash(c.i, i, 5), q = hash(i, c.i, 9), x = c.x - c.dx * (5 + q * 13) + c.dy * (h - 0.5) * 28, y = c.y - c.dy * (5 + q * 13) + c.dx * (h - 0.5) * 28, r = 1.5 + h * 2; ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.fillRect(x - r, y, r * 2.2, r); ctx.fillStyle = M.biome.wall.hi; ctx.fillRect(x - r, y - r, r * 2, r * 1.5); } }
+  }
 }
-const CRACK = [[15, 1, 18, 7, 13, 12, 17, 19, 14, 25, 16, 31], [13, 12, 7, 14, 4, 20], [17, 19, 24, 22, 28, 28], [18, 7, 25, 5, 29, 9], [14, 25, 8, 28]];
 const LIGHT_KINDS = {
   torch: { r: 170, col: '#ff7a1a' }, brazier: { r: 200, col: '#ff8a2a' }, candle: { r: 125, col: '#ffd27a' },
   mushroom: { r: 115, col: '#4af0d0', col2: '#c06aff' }, crystal: { r: 145, col: '#ff8af0' }, crystal_ice: { r: 145, col: '#9ae0ff' },
-  lava: { r: 120, col: '#ff6a1a' }, firefly: { r: 55, col: '#d8ff70' }, void: { r: 70, col: '#b07aff' },
+  lava: { r: 120, col: '#ff6a1a' }, firefly: { r: 55, col: '#d8ff70' }, void: { r: 70, col: '#b07aff' }, odd: { r: 135, col: '#5ad8ff' },
 };
 function lightPos(l, T) {
   if (l.k === 'firefly' || l.k === 'void') return [l.x + Math.sin(T * 0.6 + l.ph) * 26, l.y + Math.cos(T * 0.45 + l.ph * 1.3) * 20 - (l.k === 'void' ? 6 : 0)];
@@ -1432,7 +1427,7 @@ function renderLighting(cx, cy, T) {
   ctx.globalCompositeOperation = 'lighter';
   for (const l of M.lights) {
     if (Math.abs(l.x - cx) > W / S || Math.abs(l.y - cy) > H / S) continue;
-    const K = LIGHT_KINDS[l.k], [x, y] = lightPos(l, T), col = l.c && K.col2 ? K.col2 : K.col;
+    const K = LIGHT_KINDS[l.k], [x, y] = lightPos(l, T), col = l.cl || (l.c && K.col2 ? K.col2 : K.col);
     drawGlow(col, x, y + (l.k === 'torch' ? 14 : 0), K.r * 0.5 + Math.sin(T * 8 + l.ph) * 4, l.k === 'firefly' || l.k === 'void' ? 0.35 : 0.15);
   }
   ctx.globalCompositeOperation = 'source-over';
@@ -1625,7 +1620,23 @@ function drawShrine(sh, T) {
   }
 }
 
+// Факел чи жаровня з полум'ям чужого кольору: верх спрайта перефарбовано один раз і збережено
+const ODD_SPR = {};
+function oddSprite(n, col, cut) {
+  const key = n + col; if (ODD_SPR[key]) return ODD_SPR[key];
+  const f = propFrame(n), im = ART.img.props; if (!f || !im) return null;
+  const c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d');
+  g.drawImage(im, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+  if (col) { g.globalCompositeOperation = 'hue'; g.fillStyle = col; g.fillRect(0, 0, f[2], cut); g.globalCompositeOperation = 'destination-in'; g.drawImage(im, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); }
+  else g.clearRect(0, 0, f[2], cut);
+  return ODD_SPR[key] = c;
+}
 function drawLight(l, T) {
+  if (l.k === 'odd') {
+    const n = l.fl ? 'p25' : 'p21', sc = l.fl ? 0.42 : 0.55, s = oddSprite(n, l.cl, l.fl ? 28 : 28); if (l.fl) shadow(l.x, l.y + 10, 10);
+    if (s) ctx.drawImage(s, l.x - s.width * sc / 2, l.y + 12 - s.height * sc, s.width * sc, s.height * sc);
+    const q = Math.sin(T * 12 + l.ph) * 1.5; ctx.globalCompositeOperation = 'lighter'; drawGlow(l.cl, l.x, l.y - (l.fl ? 12 : 8), 18 + q, 0.8); ctx.globalCompositeOperation = 'source-over'; return;
+  }
   const add = () => { ctx.globalCompositeOperation = 'lighter'; }, norm = () => { ctx.globalCompositeOperation = 'source-over'; };
   const f = Math.sin(T * 12 + l.ph) * 1.5;
   if (l.k === 'torch') {

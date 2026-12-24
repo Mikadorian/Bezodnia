@@ -11,11 +11,13 @@ const UI = (() => {
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     current = id;
+    if (id !== 'gear') closeSheet();
     const r = { menu: renderMenu, heroes: renderHeroes, tree: renderTree, records: renderRecords, settings: renderSettings, chronicle: renderChronicle, gear: renderGear, pause: renderPause, ach: renderAch }[id];
     if (r) r();
     $('scr-menu').classList.toggle('live', id === 'menu');
   }
-  function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; }
+  function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; closeSheet(); }
+  function closeSheet() { itemSel = null; const b = $('item-sheet'); b.classList.remove('on'); b.innerHTML = ''; }
   const souls = () => document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
   const fakeHero = id => ({ hero: id, gear: startGear(id) });
   const heroCard = id => { const im = new Image(); im.src = 'v2/full_' + id + '.webp'; im.alt = L(HEROES[id].name); im.className = 'card-img'; return im; };
@@ -293,7 +295,7 @@ const UI = (() => {
     let it = null;
     if (itemSel && itemSel.where === 'bag') it = P.bag[itemSel.i];
     if (itemSel && itemSel.where === 'eq') it = P.gear[itemSel.slot];
-    if (!it) { box.classList.remove('on'); box.innerHTML = ''; return; }
+    if (!it) { box.classList.remove('on'); box.innerHTML = ''; $('bag-grid').style.paddingBottom = '24px'; return; }
     const cur = itemSel.where === 'bag' ? P.gear[it.slot] : null;
     const rc = itemColor(it);
     let html = `<button class="sheet-x" aria-label="Close">×</button><div class="is-head" style="--c:${rc}"><div class="is-ic"></div><div><h3 style="color:${rc}">${esc(itemName(it))}</h3>
@@ -329,6 +331,10 @@ const UI = (() => {
       box.appendChild(un);
     }
     box.classList.add('on');
+    // сумка піднімається над карткою предмета, щоб її можна було догорнути до кінця
+    const h = box.offsetHeight; $('bag-grid').style.paddingBottom = (h + 20) + 'px';
+    const sel = document.querySelector('#scr-gear .bagit.sel, #scr-gear .slot.sel');
+    if (sel) { const over = sel.getBoundingClientRect().bottom - (innerHeight - h - 12); if (over > 0) $('scr-gear').scrollTop += over; }
   }
   function cmp(v, old) {
     if (old === undefined) return `<em class="up">${esc(T('new_stat'))}</em>`;
@@ -479,7 +485,6 @@ const UI = (() => {
     if (M.shrine && !M.shrine.used && ex(M.shrine.x, M.shrine.y)) dot(M.shrine.x, M.shrine.y, '#e8c8ff', 4);
     if (M.scroll && !M.scroll.taken && ex(M.scroll.x, M.scroll.y)) dot(M.scroll.x, M.scroll.y, '#f2d27a', 4);
     for (const ch of M.chests) if (!ch.open && !ch.hidden && ex(ch.x, ch.y)) dot(ch.x, ch.y, '#ffd23f', 4);
-    if (M.secret && M.secret.hidden && M.secret.known) { const b = performance.now() % 900 < 550; g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#1a0e02'; const qx = clamp((M.secret.ex + 0.5) * k, 7, c.width - 7), qy = clamp((M.secret.ey + 0.5) * k, 8, c.height - 8); g.strokeText('?', qx, qy); g.fillStyle = b ? '#ffe27a' : '#b8862a'; g.fillText('?', qx, qy); }
     for (const e of E) if (!e.dead && e.aggro) dot(e.x, e.y, e.boss ? '#ff3a5a' : '#c0304a', e.boss ? 5 : 2);
     dot(P.x, P.y, '#ffffff', 4);
   }

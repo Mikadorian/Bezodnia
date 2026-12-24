@@ -275,6 +275,7 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 .bagit .up { position: absolute; top: 3px; right: 5px; font-style: normal; color: #5aff8a; font-size: 12px; text-shadow: 0 0 6px #2a8a4a; }
 .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 70vh; overflow-y: auto; background: #1a1426; border-top: 1px solid #4a3a6a;
   border-radius: 20px 20px 0 0; padding: 18px 16px calc(16px + var(--sab)); box-shadow: 0 -10px 40px rgba(0,0,0,.6); transform: translateY(105%); transition: transform .22s ease-out; display: grid; gap: 10px; }
+.sheet:not(.on) { visibility: hidden; }
 .sheet.on { transform: none; }
 .sheet > * { max-width: 560px; width: 100%; margin: 0 auto; }
 .sheet-x { position: absolute; right: 10px; top: 8px; width: 44px !important; height: 44px; font-size: 26px; color: var(--mute); }
@@ -427,6 +428,7 @@ input[type=range] { flex: 1.4; accent-color: var(--violet); height: 32px; touch-
 .bagit.setit { box-shadow: 0 0 12px color-mix(in srgb, var(--c) 60%, transparent); }
 .is-ic { border-radius: 6px; width: 72px; height: 72px; }
 #set-info { display: grid; gap: 8px; }
+#set-info:empty { display: none; }
 .setbox { border: 1.5px solid var(--c); border-radius: 6px; padding: 8px 10px; background: color-mix(in srgb, var(--c) 8%, #120f1a); }
 .setbox h4 { margin: 0 0 4px; color: var(--c); font-size: 14px; }
 .setbox h4 small { color: var(--ink); }

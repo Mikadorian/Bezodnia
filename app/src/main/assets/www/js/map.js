@@ -242,6 +242,7 @@ function genMap(floor, boss, opts = {}) {
   }
   placeLights(m, B);
   placeDecor(m);
+  if (m.secret) placeClues(m);
   renderMap(m);
   return m;
 }
@@ -249,20 +250,43 @@ function genMap(floor, boss, opts = {}) {
 // Таємна кімната: 5×5 у товщі стіни, вхід — тріснута стіна
 function addSecretRoom(m, dev) {
   const t = m.t;
-  for (let k = 0; k < 400; k++) {
+  // спершу шукаємо стіну, повернуту до гравця: на ній видно й тріщину, і факели
+  for (let k = 0; k < 900; k++) {
     const i = rndi(2, MW - 3), j = rndi(2, MH - 3);
     if (t[j * MW + i] !== 1) continue;
-    const [dx, dy] = [[0, -1], [0, 1], [-1, 0], [1, 0]][rndi(0, 3)];
+    const [dx, dy] = k < 600 ? [0, -1] : [[0, -1], [0, 1], [-1, 0], [1, 0]][rndi(0, 3)];
     const cx = i + dx * 4, cy = j + dy * 4;
     if (cx < 4 || cy < 4 || cx > MW - 5 || cy > MH - 5) continue;
     let ok = true;
     for (let y = cy - 3; y <= cy + 3 && ok; y++) for (let x = cx - 3; x <= cx + 3; x++) if (t[y * MW + x] !== 0) { ok = false; break; }
     if (!ok) continue;
     t[(j + dy) * MW + i + dx] = 5; // кімнату вирубаємо лише тоді, коли гравець проламає стіну
-    m.secret = { cx, cy, ex: i + dx, ey: j + dy, dev, hidden: true };
+    m.secret = { cx, cy, ex: i + dx, ey: j + dy, dx, dy, dev, hidden: true };
     return true;
   }
   return false;
+}
+
+// Підказки до схованки: одна річ поруч «не звідси» і один слід на підлозі. Щоразу інша пара
+function placeClues(m) {
+  const { ex, ey, dx, dy } = m.secret, t = m.t, X = (ex + 0.5) * TILE, Y = (ey + 0.5) * TILE, cl = m.clues = [];
+  const fx = X - dx * TILE * 0.5, fy = Y - dy * TILE * 0.5, s = chance(0.5) ? 1 : -1;
+  // колір, якого немає серед світла цієї локації
+  const cold = { thresholds: 1, ossuary: 1, forge: 1, blood: 1, roots: 0, crypts: 0 }[m.biome.id], cl1 = cold ? '#4ad0ff' : cold === 0 ? '#c86aff' : '#6aff9a';
+  const spot = wall => { for (const q of [s, -s, 2 * s, -2 * s]) { const i = dx ? ex - dx : ex + q, j = dx ? ey + q : ey - dy; if (t[j * MW + i] !== 1) continue; if (wall && (dy !== -1 || t[(j - 1) * MW + i] !== 0)) continue; return { x: (i + 0.5) * TILE, y: wall ? (j - 0.3) * TILE : (j + 0.5) * TILE }; } return null; };
+  const clear = p => { m.lights = m.lights.filter(l => Math.abs(l.x - p.x) > TILE * 1.2 || Math.abs(l.y - p.y) > TILE * 1.2); m.decor = m.decor.filter(d => Math.abs(d.x - p.x) > TILE || Math.abs(d.y - p.y) > TILE * 1.4); };
+  const w = m.biome.wall.k !== 'tree' && spot(true), f = spot(false);
+  const pick = w ? ['odd', 'odd', 'dead', 'tilt', 'candle'][rndi(0, 4)] : ['odd', 'dead', 'candle', 'pillar'][rndi(0, 3)], p = w && pick !== 'candle' ? w : f;
+  if (p) {
+    clear(p);
+    if (pick === 'odd') m.lights.push({ x: p.x, y: p.y, k: 'odd', ph: 2, cl: cl1, fl: p !== w });
+    else if (pick === 'dead') cl.push({ k: 'dead', x: p.x, y: p.y, fl: p !== w });
+    else if (pick === 'tilt') cl.push({ k: 'tilt', n: chance(0.5) ? 'p19' : 'p20', x: p.x, y: p.y + TILE * 0.25, s });
+    else if (pick === 'candle') m.lights.push({ x: p.x, y: p.y - (dy === -1 ? TILE * 0.25 : 0), k: 'candle', ph: 1 });
+    else cl.push({ k: 'prop', n: 'p18', sc: 0.6, x: p.x, y: p.y + TILE * 0.35, s });
+  }
+  m.decor = m.decor.filter(d => Math.abs(d.x - fx) > TILE * 0.8 || Math.abs(d.y - fy) > TILE);
+  cl.unshift({ k: ['steps', 'scrape', 'rubble'][rndi(0, 2)], x: fx, y: fy, dx, dy, i: ex });
 }
 
 function placeLights(m, B) {
@@ -316,7 +340,10 @@ function renderMap(m) {
       }
     }
     if (v === 5) { // тріщини
-      g.fillStyle = 'rgba(0,0,0,0.38)';
+      // світла кромка робить тріщину помітною зблизька, але вона не світиться
+      g.fillStyle = 'rgba(255,240,215,0.16)';
+      { let x = X + 5, y = Y + 2; for (let q = 0; q < 11; q++) { g.fillRect(x, y, 1, 1); x += H(i, q, 1) > 0.5 ? 1 : -1; y += 1; x = Math.max(X + 2, Math.min(X + 15, x)); } }
+      g.fillStyle = 'rgba(0,0,0,0.62)';
       let x = X + 4, y = Y + 2; for (let q = 0; q < 11; q++) { g.fillRect(x, y, 1, 1); x += H(i, q, 1) > 0.5 ? 1 : -1; y += 1; x = Math.max(X + 1, Math.min(X + 14, x)); }
       x = X + 11; y = Y + 4; for (let q = 0; q < 8; q++) { g.fillRect(x, y, 1, 1); x += H(q, j, 2) > 0.4 ? -1 : 0; y++; }
       px(X + 7, Y + 9, 'rgba(255,255,255,0.08)', 2, 1);

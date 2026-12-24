@@ -138,7 +138,7 @@ const LORE = {
   // репліки на табличці головного меню: усі кажуть про те, що справді є в грі
   menuTips: [
     ['Ласкаво просимо, мандрівнику!', 'Welcome, wanderer!'],
-    ['Стіна світиться зсередини? Простукай її.', 'A wall glows from within? Knock on it.'],
+    ['Щось у кімнаті не на своєму місці? Простукай стіну поруч.', 'Something in the room looks out of place? Knock on the wall beside it.'],
     ['Перед кожним головним босом чекає лотерея навичок.', 'A skill lottery awaits before every main boss.'],
     ['Душі лишаються після смерті. Вклади їх у навички.', 'Souls remain after death. Spend them on skills.'],
     ['Ривок робить тебе невразливим на мить.', 'A dash makes you untouchable for a moment.'],
