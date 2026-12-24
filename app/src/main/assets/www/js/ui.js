@@ -6,13 +6,14 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmtTime = s => { s = Math.floor(s); const m = Math.floor(s / 60); return m + ':' + String(s % 60).padStart(2, '0'); };
 
 const UI = (() => {
-  let current = 'menu', settingsBack = 'menu', choiceSrc = 0, treeBranch = 0, treeSel = null, itemSel = null, prologueThen = null;
+  let current = 'menu', settingsBack = 'menu', chronBack = 'menu', choiceSrc = 0, treeBranch = 0, treeSel = null, itemSel = null, prologueThen = null;
 
   function show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     current = id;
     const r = { menu: renderMenu, heroes: renderHeroes, tree: renderTree, records: renderRecords, settings: renderSettings, chronicle: renderChronicle, gear: renderGear, pause: renderPause, ach: renderAch }[id];
     if (r) r();
+    $('scr-menu').classList.toggle('live', id === 'menu');
   }
   function hideAll() { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); current = null; }
   const souls = () => document.querySelectorAll('.souls-total').forEach(el => el.textContent = Save.souls);
@@ -33,13 +34,24 @@ const UI = (() => {
 
   const DASH_ICON = { wanderer: 'sk_w2', witch: 'sk_d3', warden: 'sk_s1', shade: 'sk_t3' };
   // ---------- Меню ----------
+  let menuTip = 0;
+  const mute = (k, back) => { const st = Save.settings; if (st[k]) { Save['_' + k] = st[k]; st[k] = 0; } else st[k] = Save['_' + k] || back; persist(); Sound.setVolume(); renderMenu(); };
+  function exitGame() { confirmBox(T('exit_q'), T('exit_t'), () => { persist(); if (window.AndroidBridge && AndroidBridge.exit) AndroidBridge.exit(); else window.close(); }); }
   function renderMenu() {
     souls();
     $('menu-hero').textContent = L(HEROES[Save.hero].name);
     const c = $('btn-continue');
     c.classList.toggle('hidden', !Save.run);
-    if (Save.run) c.textContent = T('continue', Save.run.R.floor, L(HEROES[Save.run.P.hero].name));
-    $('btn-play').classList.toggle('primary', !Save.run);
+    if (Save.run) c.querySelector('span').innerHTML = `${esc(T('go_on'))}<small>${esc(T('floor', Save.run.R.floor) + ' · ' + L(HEROES[Save.run.P.hero].name))}</small>`;
+    $('btn-play').querySelector('span').textContent = T(Save.run ? 'new_run' : 'play');
+    $('btn-play').classList.toggle('sec', !!Save.run); $('btn-play').querySelector('i').className = 'gl ' + (Save.run ? 'g-none' : 'g-play');
+    const best = Save.stats.bestFloor || 0;
+    $('mp-por').style.backgroundImage = `url(v2/por_${Save.hero}.webp)`; $('mp-por2').style.backgroundImage = `url(v2/por_${Save.hero}.webp)`;
+    $('mp-depth').textContent = best ? T('depth_n', best) : T('never_descended'); $('mp-bar').style.width = Math.min(100, best) + '%';
+    $('menu-logo').src = 'v2/logo_' + LANG + '.webp'; $('menu-logo').alt = T('title');
+    $('mb-lang').className = 'mico ' + (LANG === 'en' ? 'i-en' : 'i-uk');
+    $('mb-music').classList.toggle('off', !Save.settings.music); $('mb-sound').classList.toggle('off', !Save.settings.sfx);
+    const tips = LORE.menuTips; $('menu-msg').textContent = L(tips[menuTip % tips.length]);
   }
 
   function renderHeroes() {
@@ -117,10 +129,11 @@ const UI = (() => {
   const beastFloor = (k) => { const i = BOSS_ORDER.indexOf(k); return i >= 0 ? (i + 1) * 10 : MINI_DEFS.findIndex(m => m.k === k) * 10 + 5; };
   const beastKnown = k => !!((Save.beasts || {})[k] || Save.stats.bestFloor > beastFloor(k));
   function renderChronicle() {
+    const inRun = chronBack !== 'menu';
     const tabs = ['ch_scrolls', 'ch_beasts', 'ch_heroes', 'ch_places'];
     $('chron-tabs').innerHTML = tabs.map((t, i) => `<button class="tab${i === chronTab ? ' on' : ''}" style="--c:var(--violet)" data-i="${i}">${esc(T(t))}</button>`).join('');
     $('chron-tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { chronTab = +b.dataset.i; Sound.play('scroll'); renderChronicle(); });
-    $('chron-extra').style.display = chronTab ? 'none' : '';
+    $('chron-extra').style.display = chronTab || inRun ? 'none' : '';
     const card = (num, t, sub, x, cls = '') => `<details class="scroll ${cls}"><summary>${num}<span>${esc(t)}${sub ? `<small>${esc(sub)}</small>` : ''}</span></summary>${x}</details>`;
     const lock = (n, t) => `<div class="scroll locked"><span class="num">${n}</span>${esc(t)}</div>`;
     let html = '', cnt = '';
@@ -349,6 +362,61 @@ const UI = (() => {
     openChoice($('choice-title').textContent, rollPerks(3, choiceSrc === 0 ? 0 : 2), choiceSrc);
   }
 
+  // ---------- Лотерея навичок перед головним босом ----------
+  let lot = null;
+  const lotCost = () => Math.round((25 + R.floor * 5) * (lot.paid ? 1.8 : 1));
+  function openLottery(n, then) {
+    G.state = 'lotto'; input.jx = input.jy = 0; input.dash = false; G.fade = 0; G.fadeDir = 0;
+    lot = { n, then, spins: 0, paid: 0, busy: false };
+    const def = bossFor(n);
+    $('lot-boss').innerHTML = `${esc(T('lot_before'))} <b style="color:${def.col}">${esc(L(def.name))}</b>`;
+    $('lot-strip').innerHTML = lotTiles(rollStrip(12)); $('lot-strip').style.transition = 'none'; $('lot-strip').style.transform = 'translateX(0)';
+    $('lot-res').className = ''; $('lot-res').innerHTML = `<p>${esc(T('lot_hint'))}</p>`; $('lot-got').innerHTML = '';
+    lotButtons(); show('lotto'); Sound.play('shrine', { v: 0.7 });
+  }
+  const rollStrip = k => Array.from({ length: k }, () => rollPerks(1, 1.2)[0]).filter(Boolean);
+  const lotTiles = a => a.map(pk => `<div class="lt" style="--c:${RARITY[pk.rar].c}"><span class="ic">${pk.icon}${VS}</span><b>${esc(L(pk.name))}</b></div>`).join('');
+  function lotButtons() {
+    const s = $('btn-spin'), left = 3 - lot.spins, c = lotCost();
+    s.disabled = lot.busy || left <= 0 || (lot.spins > 0 && R.coins < c);
+    s.querySelector('span').innerHTML = lot.spins === 0 ? esc(T('lot_spin')) : left > 0 ? `${esc(T('lot_again'))}<small>${c} <i class="coin-i"></i> · ${esc(T('lot_have', R.coins))}</small>` : esc(T('lot_done'));
+    $('btn-fight').classList.toggle('hidden', lot.spins === 0); $('btn-fight').disabled = lot.busy;
+  }
+  function spinLottery() {
+    if (!lot || lot.busy || lot.spins >= 3) return;
+    if (lot.spins > 0) { const c = lotCost(); if (R.coins < c) { Sound.play('deny'); return; } R.coins -= c; lot.paid++; }
+    const win = rollPerks(1, 3 + luck() * 0.4)[0];
+    if (!win) { lot.spins = 3; $('lot-res').innerHTML = `<p>${esc(T('all_perks'))}</p>`; R.lotto = lot.n; lotButtons(); return; }
+    lot.spins++; lot.busy = true;
+    // приз зараховуємо одразу: якщо гру закриють посеред обертання, навичка не пропаде
+    applyPerk(win); R.lotto = lot.n; saveRun(); lotButtons();
+    const strip = $('lot-strip'), tiles = rollStrip(34), at = 29; while (tiles.length < 34) tiles.push(win); tiles[at] = win;
+    strip.innerHTML = lotTiles(tiles); strip.style.transition = 'none'; strip.style.transform = 'translateX(0)'; $('lot-res').className = ''; $('lot-res').innerHTML = '<p>…</p>';
+    void strip.offsetWidth;
+    const w = strip.children[1].offsetLeft - strip.children[0].offsetLeft, view = $('lot-win').clientWidth, x0 = strip.children[0].offsetLeft, tw = strip.children[0].offsetWidth;
+    const end = x0 + at * w + tw / 2 - view / 2 + rand(-0.32, 0.32) * tw, dur = 4200, t0 = performance.now(), L0 = lot; let last = -1;
+    const tick = now => {
+      if (lot !== L0) return;
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3.4), x = end * e, i = Math.floor((x + view / 2 - x0) / w);
+      strip.style.transform = `translateX(${-x}px)`;
+      if (i !== last) { last = i; Sound.play('click', { v: 0.55, r: 0.9 + k * 0.5 }); $('lot-ptr').classList.remove('hit'); void $('lot-ptr').offsetWidth; $('lot-ptr').classList.add('hit'); }
+      if (k < 1) requestAnimationFrame(tick); else lotResult(win, strip.children[at]);
+    };
+    requestAnimationFrame(tick);
+  }
+  function lotResult(pk, tile) {
+    const rar = RARITY[pk.rar]; tile.classList.add('win'); lot.busy = false;
+    $('lot-res').className = 'win r' + pk.rar; $('lot-res').style.setProperty('--c', rar.c);
+    $('lot-res').innerHTML = `<small>${esc(L(rar.n))}</small><b>${esc(L(pk.name))}</b><p>${esc(L(pk.desc))}</p>`;
+    $('lot-got').innerHTML += `<div class="perk-chip" style="--c:${rar.c}"><span class="ic">${pk.icon}${VS}</span>${esc(L(pk.name))}</div>`;
+    Sound.play('level'); if (pk.rar >= 2) Sound.play(pk.rar === 3 ? 'revive' : 'set_item'); vibrate(pk.rar >= 2 ? 160 : 40);
+    lotButtons();
+  }
+  function endLottery() {
+    if (!lot || lot.busy || !lot.spins) return; const f = lot.then; lot = null;
+    Sound.play('bell'); hideAll(); G.state = 'play'; input.jx = input.jy = 0; saveRun(); updateHud(); f();
+  }
+
   function showDeath(r) {
     leaveGame();
     $('death-title').textContent = r.gaveUp ? T('left_abyss') : T('abyss_took');
@@ -370,6 +438,8 @@ const UI = (() => {
     const fl = T('floor', R.floor).toUpperCase() + ': ' + (M ? L(M.biome.name).toUpperCase() : '');
     if ($('floor-lbl').textContent !== fl) $('floor-lbl').textContent = fl;
     const pi = 'v2/por_' + P.hero + '.webp'; if ($('hud-por').dataset.h !== P.hero) { $('hud-por').dataset.h = P.hero; $('hud-por').style.backgroundImage = `url(${pi})`; $('hud-name').textContent = L(HEROES[P.hero].name); $('btn-dash').style.setProperty('--ic', `url(v2/ui.webp)`); $('dash-ic').style.cssText = uiIconStyle(DASH_ICON[P.hero], 46); }
+    const tm = fmtTime(R.ft || 0); if ($('timer-v').textContent !== tm) $('timer-v').textContent = tm;
+    { const bt = Save.bestT && Save.bestT[R.floor], s = bt ? T('best_t', fmtTime(bt)) : ''; if ($('timer-b').textContent !== s) $('timer-b').textContent = s; $('timer').classList.toggle('late', !!bt && R.ft > bt); }
     $('coins').textContent = R.coins; $('souls-run').textContent = R.souls;
     const dk = P.dashCd > 0 ? 1 - P.dashCd / (2.4 * P.dashCdMul) : 1;
     $('btn-dash').style.setProperty('--k', (dk * 360) + 'deg');
@@ -409,6 +479,7 @@ const UI = (() => {
     if (M.shrine && !M.shrine.used && ex(M.shrine.x, M.shrine.y)) dot(M.shrine.x, M.shrine.y, '#e8c8ff', 4);
     if (M.scroll && !M.scroll.taken && ex(M.scroll.x, M.scroll.y)) dot(M.scroll.x, M.scroll.y, '#f2d27a', 4);
     for (const ch of M.chests) if (!ch.open && !ch.hidden && ex(ch.x, ch.y)) dot(ch.x, ch.y, '#ffd23f', 4);
+    if (M.secret && M.secret.hidden && M.secret.known) { const b = performance.now() % 900 < 550; g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 3; g.strokeStyle = '#1a0e02'; const qx = clamp((M.secret.ex + 0.5) * k, 7, c.width - 7), qy = clamp((M.secret.ey + 0.5) * k, 8, c.height - 8); g.strokeText('?', qx, qy); g.fillStyle = b ? '#ffe27a' : '#b8862a'; g.fillText('?', qx, qy); }
     for (const e of E) if (!e.dead && e.aggro) dot(e.x, e.y, e.boss ? '#ff3a5a' : '#c0304a', e.boss ? 5 : 2);
     dot(P.x, P.y, '#ffffff', 4);
   }
@@ -508,7 +579,8 @@ const UI = (() => {
     $('btn-dash').addEventListener('pointerdown', e => { e.preventDefault(); input.dash = true; });
     $('btn-act').addEventListener('pointerdown', e => { e.preventDefault(); doAction(); });
     $('btn-pause').addEventListener('click', pause);
-    $('btn-bag').addEventListener('click', () => { pause(); itemSel = null; show('gear'); });
+    $('btn-bag').addEventListener('click', () => { if (G.state !== 'play') return; pause(); itemSel = null; show('gear'); });
+    $('btn-lore').addEventListener('click', () => { if (G.state !== 'play') return; pause(); chronBack = 'game'; show('chronicle'); });
 
     addEventListener('keydown', e => {
       input.keys[e.code] = true;
@@ -524,7 +596,7 @@ const UI = (() => {
   function bindButtons() {
     document.addEventListener('click', e => {
       const b = e.target.closest('[data-go]');
-      if (b) { Sound.play('click'); if (b.dataset.go === 'settings') settingsBack = 'menu'; show(b.dataset.go); }
+      if (b) { Sound.play('click'); if (b.dataset.go === 'settings') settingsBack = 'menu'; if (b.dataset.go === 'chronicle') chronBack = 'menu'; show(b.dataset.go); }
     });
     const begin = () => { Sound.init(); Sound.resume(); Sound.play('click'); startRun(); };
     $('btn-play').addEventListener('click', () => {
@@ -538,7 +610,18 @@ const UI = (() => {
     $('btn-skip').addEventListener('click', () => { Sound.play('click'); Cine.stop(true); });
     $('btn-resume').addEventListener('click', resume);
     $('btn-gear').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('gear'); });
-    $('btn-gear-back').addEventListener('click', () => { Sound.play('click'); itemSel = null; show('pause'); });
+    // зі спорядження — одразу в гру
+    $('btn-gear-back').addEventListener('click', () => { itemSel = null; resume(); });
+    $('btn-p-chron').addEventListener('click', () => { Sound.play('click'); chronBack = 'pause'; show('chronicle'); });
+    $('btn-chron-back').addEventListener('click', leaveChronicle);
+    $('btn-spin').addEventListener('click', spinLottery); $('btn-fight').addEventListener('click', endLottery);
+    $('btn-exit').addEventListener('click', () => { Sound.play('click'); exitGame(); });
+    $('mb-lang').addEventListener('click', () => { Save.settings.lang = LANG === 'en' ? 'uk' : 'en'; persist(); Sound.play('click'); setLang(Save.settings.lang); applyI18n(); renderMenu(); });
+    $('mb-music').addEventListener('click', () => { mute('music', 0.6); Sound.play('click'); });
+    $('mb-sound').addEventListener('click', () => { mute('sfx', 0.8); Sound.play('click'); });
+    const nextTip = () => { menuTip++; const m = $('menu-msg'); m.classList.add('sw'); setTimeout(() => { m.textContent = L(LORE.menuTips[menuTip % LORE.menuTips.length]); m.classList.remove('sw'); }, 260); };
+    $('menu-plate').addEventListener('click', () => { Sound.play('scroll', { v: 0.5 }); nextTip(); });
+    setInterval(() => { if (current === 'menu' && !document.hidden) nextTip(); }, 7000);
     $('btn-p-settings').addEventListener('click', () => { settingsBack = 'pause'; Sound.play('click'); show('settings'); });
     $('btn-giveup').addEventListener('click', () => confirmBox(T('giveup_q'), T('giveup_t'), () => { hideAll(); finishRun(true); }));
     $('btn-reroll').addEventListener('click', reroll);
@@ -549,6 +632,7 @@ const UI = (() => {
     $('btn-victory-end').addEventListener('click', () => { Sound.play('click'); hideAll(); R.souls += 200; finishRun(false); });
   }
 
+  function leaveChronicle() { if (chronBack === 'game') { chronBack = 'menu'; resume(); } else { Sound.play('click'); const b = chronBack; chronBack = 'menu'; show(b); } }
   function backToMenu() { Sound.amb(''); leaveGame(); clearToasts(); G.state = 'menu'; setupMenuScene(); show('menu'); }
 
   // Перемалювати поточний екран після зміни мови
@@ -561,11 +645,12 @@ const UI = (() => {
     if (G.state === 'play') { pause(); return true; }
     if (G.state === 'pause') {
       if (current === 'gear' && itemSel) { itemSel = null; renderGear(); }
-      else if (current === 'settings' || current === 'gear') show('pause');
+      else if (current === 'chronicle') leaveChronicle();
+      else if (current === 'settings') show('pause');
       else resume();
       return true;
     }
-    if (G.state === 'choice' || G.state === 'victory') return true;
+    if (G.state === 'choice' || G.state === 'victory' || G.state === 'lotto') return true;
     if (G.state === 'dead') { backToMenu(); return true; }
     if (G.state === 'menu' && current === 'tree' && treeSel) { treeSel = null; renderTree(); return true; }
     if (G.state === 'menu' && current && current !== 'menu') { show(current === 'prologue' && !prologueThen ? 'chronicle' : 'menu'); return true; }
@@ -574,7 +659,7 @@ const UI = (() => {
 
   let bellTaps = 0, bellT = 0;
   function bindTitle() {
-    const h = document.querySelector('#scr-menu h1');
+    const h = $('menu-title');
     h.addEventListener('click', () => {
       Sound.init(); Sound.resume();
       const now = performance.now(); if (now - bellT > 1500) bellTaps = 0; bellT = now; bellTaps++;
@@ -590,5 +675,5 @@ const UI = (() => {
   function init() { bindSettings(); bindInput(); bindButtons(); bindTitle(); layoutJoystick(); }
 
   return { init, show, hideAll, enterGame, leaveGame, pause, resume, openChoice, showDeath, updateHud, setBoss, setAction, drawMinimap,
-    hurtFlash, toast, clearToasts, achToast, showVictory, note, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
+    hurtFlash, toast, openLottery, spinLottery, endLottery, clearToasts, achToast, showVictory, note, floorBanner, onBack, backToMenu, renderPause, refresh, get current() { return current; } };
 })();

@@ -93,6 +93,11 @@ public class MainActivity extends Activity {
 
     private class Bridge {
         @JavascriptInterface
+        public void exit() {
+            runOnUiThread(MainActivity.this::finish);
+        }
+
+        @JavascriptInterface
         @SuppressWarnings("deprecation")
         public void vibrate(int ms) {
             Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);

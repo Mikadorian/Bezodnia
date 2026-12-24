@@ -8,7 +8,7 @@ with sync_playwright() as p:
     pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append(m.text) if m.type=='error' else None)
     pg.goto(URL); pg.wait_for_timeout(2500)
     pg.evaluate("document.getElementById('splash') && document.getElementById('splash').remove()")
-    pg.evaluate("Save.prologue=true; Save.tutorial=true; G.noCine=true; startRun(); G.god=true; G.noCine=true; G.snow=false;")
+    pg.evaluate("Save.prologue=true; Save.introV=3; Save.tutorial=true; G.noCine=true; G.noLotto=true; startRun(); G.god=true; G.noCine=true; G.snow=false;")
     for f in list(range(5,101,5)):
         pg.evaluate(f"loadFloor({f}); G.fadeDir=0; G.fade=0; const bb=E.find(e=>e.boss); window._bb=bb; P.x=bb.x; P.y=bb.y+130; for(const e of E) if(!e.boss) e.dead=true;")
         pg.wait_for_function('!Object.keys(ART.wait||{}).length',timeout=15000); pg.evaluate("__bz.sim(2.5,1/60,false)"); pg.evaluate("UI.clearToasts(); document.getElementById('banner').className=''")

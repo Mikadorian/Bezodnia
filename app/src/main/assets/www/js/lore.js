@@ -135,6 +135,16 @@ const LORE = {
     ['Безодня не зникла. Але вперше за сім століть вона боїться.',
      'The Abyss is not gone. But for the first time in seven centuries, it is afraid.'],
   ],
+  // репліки на табличці головного меню: усі кажуть про те, що справді є в грі
+  menuTips: [
+    ['Ласкаво просимо, мандрівнику!', 'Welcome, wanderer!'],
+    ['Стіна світиться зсередини? Простукай її.', 'A wall glows from within? Knock on it.'],
+    ['Перед кожним головним босом чекає лотерея навичок.', 'A skill lottery awaits before every main boss.'],
+    ['Душі лишаються після смерті. Вклади їх у навички.', 'Souls remain after death. Spend them on skills.'],
+    ['Ривок робить тебе невразливим на мить.', 'A dash makes you untouchable for a moment.'],
+    ['Кожен 5-й поверх стереже міні-бос, кожен 10-й — головний.', 'A mini-boss guards floors 5, 15, 25… A main boss waits every 10th.'],
+    ['Не кожна скриня — скриня.', 'Not every chest is a chest.'],
+  ],
   whispers: [
     ['«Не бійся темряви. Бійся тиші після неї.»', '"Do not fear the dark. Fear the silence after it."'],
     ['«Я теж колись тут стояв. Іди, поки світло ще з тобою.»', '"I too once stood here. Go, while the light is still with you."'],

@@ -53,6 +53,11 @@ function los(ax, ay, bx, by) {
   for (let i = 1; i < n; i++) if (wallAt(ax + (bx - ax) * i / n, ay + (by - ay) * i / n)) return false;
   return true;
 }
+// квадрат відстані від точки до відрізка
+function segD2(ax, ay, bx, by, x, y) {
+  const vx = bx - ax, vy = by - ay, l = vx * vx + vy * vy, k = l ? clamp(((x - ax) * vx + (y - ay) * vy) / l, 0, 1) : 0;
+  return d2(ax + vx * k, ay + vy * k, x, y);
+}
 function randomFloorNear(x, y, minD, maxD) {
   for (let k = 0; k < 40; k++) {
     const a = Math.random() * Math.PI * 2, d = rand(minD, maxD);
@@ -91,6 +96,9 @@ function newPlayer(heroId) {
   return p;
 }
 
+// Складність: у скільки разів більше ворогів і наскільки вони сильніші.
+// Досвід і дрібна здобич з одного ворога зменшені, щоб подвоєна кількість не розкормила героя.
+const DIFF = { count: 2, hp: 2, dmg: 2, bossHp: 3, bossDmg: 3, drop: 0.6 };
 const xpNeed = lv => Math.floor(5 + lv * 5 + lv * lv * 0.6);
 
 function holidayFlags() {
@@ -142,7 +150,7 @@ function saveRun() {
 function clearRun() { Save.run = null; persist(); }
 
 function loadFloor(n) {
-  R.floor = n; R.hitFloor = false;
+  R.floor = n; R.hitFloor = false; R.ft = 0;
   const boss = isBossFloor(n);
   ensureBossArt(n);
   const scroll = !boss && Save.lore < LORE.scrolls.length && (n === 1 || Math.random() < 0.55);
@@ -165,7 +173,10 @@ function loadFloor(n) {
   UI.setBoss(null);
   checkAch();
   saveRun();
-  if (boss) { if (G.noCine) UI.floorBanner(n, L(bossFor(n).name), true, L(LORE.bossIntro[bossIndex(n)])); else bossCinematic(n); }
+  if (M.secret) setTimeout(() => { if (G.state === 'play' && R.floor === n && M.secret && M.secret.hidden) UI.toast(T('secret_near'), '#ffd27a', 4200); }, 4200);
+  const fight = () => { if (G.noCine) UI.floorBanner(n, L(bossFor(n).name), true, L(LORE.bossIntro[bossIndex(n)])); else bossCinematic(n); };
+  // перед головним босом — лотерея навичок (раз на поверх, навіть якщо забіг перезапущено)
+  if (boss) { if (G.noLotto || R.lotto === n) fight(); else UI.openLottery(n, fight); }
 }
 
 function spawnEnemies(n) {
@@ -177,12 +188,12 @@ function spawnEnemies(n) {
   const elitesBonus = n % 10 === 5 ? 0.12 : 0;
   M.rooms.forEach((room, i) => {
     if (i === 0) return;
-    const cnt = Math.min(14, 2 + Math.floor(n * 0.11) + Math.floor(Math.random() * 3) + (room.w * room.h > 60 ? 1 : 0));
+    const cnt = DIFF.count * Math.min(14, 2 + Math.floor(n * 0.11) + Math.floor(Math.random() * 3) + (room.w * room.h > 60 ? 1 : 0));
     for (let k = 0; k < cnt; k++) {
       const x = (room.x + 1 + Math.random() * (room.w - 2)) * TILE, y = (room.y + 1 + Math.random() * (room.h - 2)) * TILE;
       const type = weighted(fauna), d = ENEMIES[type];
       if (collides(x, y, 14, d.fly)) continue;
-      const elite = n >= 2 && Math.random() < Math.min(0.3, 0.04 + n * 0.0028 + elitesBonus);
+      const elite = n >= 2 && Math.random() < DIFF.drop * Math.min(0.3, 0.04 + n * 0.0028 + elitesBonus);
       E.push(makeEnemy(type, x, y, elite));
       if (d.pack) for (let q = 1; q < d.pack; q++) { const px = x + rand(-26, 26), py = y + rand(-26, 26); if (!collides(px, py, 12, d.fly)) E.push(makeEnemy(type, px, py, false)); }
       if (d.pack) k += d.pack - 1;
@@ -195,7 +206,7 @@ function makeEnemy(type, x, y, elite) {
   const f = R.floor - 1, fs = 1 + f * 0.15 + f * f * 0.0009, ds = 1 + f * 0.07 + f * f * 0.0003, ss = 1 + Math.min(0.3, f * 0.004);
   const e = {
     type, d, x, y, elite, r: d.r * (elite ? 1.3 : 1) * (d.scale || 1),
-    hp: d.hp * fs * (elite ? 3 : 1), dmg: d.dmg * ds * (elite ? 1.35 : 1), spd: d.spd * ss * rand(0.88, 1.12),
+    hp: d.hp * fs * (elite ? 3 : 1) * (d.flee ? 1 : DIFF.hp), dmg: d.dmg * ds * (elite ? 1.35 : 1) * DIFF.dmg, spd: d.spd * ss * rand(0.88, 1.12),
     sc: 3 * (d.scale || 1) * (elite ? 1.3 : 1), spr: d.spr,
     aggro: false, cd: rand(0.5, 2), flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, shots: 0, face: 1, bob: Math.random() * 6, wx: 0, wy: 0, wt: 0, dead: false,
@@ -212,7 +223,7 @@ function spawnMini(n) {
   if (!best) return;
   const e = {
     type: 'boss', boss: true, mini: true, def, bi: 0, d: { col: def.col, xp: 20, fly: !!def.fly }, name: def.name, x: best.x, y: best.y,
-    r: 29, sc: 4, hp: 260 * (1 + lvl * 0.8), dmg: 11 * (1 + lvl * 0.4), spd: def.spd,
+    r: 29, sc: 4, hp: DIFF.bossHp * 260 * (1 + lvl * 0.8), dmg: DIFF.bossDmg * 11 * (1 + lvl * 0.4), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -227,7 +238,7 @@ function spawnBoss(n) {
   const c = M.rooms[1];
   const e = {
     type: 'boss', boss: true, def, bi, d: { col: def.col, xp: 40, fly: !!def.fly }, name: def.name, x: (c.x + c.w / 2) * TILE, y: (c.y + 6) * TILE,
-    r: BOSS_ORDER[bi] === 'lord' ? 48 : 42, sc: def.scale, spr: def.spr, hp: 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: 14 * (1 + lvl * 0.42), spd: def.spd,
+    r: BOSS_ORDER[bi] === 'lord' ? 48 : 42, sc: def.scale, spr: def.spr, hp: DIFF.bossHp * 700 * (1 + lvl * 0.75) * (def.hpMul || 1), dmg: DIFF.bossDmg * 14 * (1 + lvl * 0.42), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
@@ -288,12 +299,12 @@ function killEnemy(e) {
   particles(e.x, e.y, '#2a0a14', e.boss ? 30 : 6, 80, 0.9, 4);
   Sound.at('die_' + mobSnd(e)[0], e.x, e.y, e.boss ? 1.2 : 0.9, e.boss ? (e.mini ? 0.8 : 0.65) : e.elite ? 0.82 : 1);
   if (e.boss) Sound.at(mobSnd(e)[4], e.x, e.y, 1, 0.8);
-  dropPickup('xp', e.x, e.y, e.d.xp * (e.elite ? 3 : 1));
-  if (Math.random() < 0.35 || e.elite) dropPickup('coin', e.x, e.y, Math.ceil(rand(1, 3) * (1 + R.floor * 0.15) * (e.elite ? 3 : 1)));
-  if (Math.random() < 0.035) dropPickup('heart', e.x, e.y, 20);
-  if (Math.random() < 0.025 || e.elite) dropPickup('buff', e.x, e.y, ['rage', 'haste', 'shield', 'bomb'][(Math.random() * 4) | 0]);
+  dropPickup('xp', e.x, e.y, e.d.xp * (e.elite ? 3 : 1) * (e.boss ? 1 : DIFF.drop));
+  if (Math.random() < 0.35 * DIFF.drop || e.elite) dropPickup('coin', e.x, e.y, Math.ceil(rand(1, 3) * (1 + R.floor * 0.15) * (e.elite ? 3 : 1)));
+  if (Math.random() < 0.035 * DIFF.drop) dropPickup('heart', e.x, e.y, 20);
+  if (Math.random() < 0.025 * DIFF.drop || e.elite) dropPickup('buff', e.x, e.y, ['rage', 'haste', 'shield', 'bomb'][(Math.random() * 4) | 0]);
   if (e.elite) { dropPickup('soul', e.x, e.y, 1 + (Math.random() < 0.4 ? 1 : 0)); shake(6); if (Math.random() < 0.15) dropPickup('item', e.x, e.y, randomItem(R.floor, luck())); }
-  else if (!e.boss && Math.random() < 0.006) dropPickup('item', e.x, e.y, randomItem(R.floor, luck()));
+  else if (!e.boss && Math.random() < 0.006 * DIFF.drop) dropPickup('item', e.x, e.y, randomItem(R.floor, luck()));
   if (e.d.split) for (let i = 0; i < 2; i++) { const s = makeEnemy(e.d.split, e.x + rand(-10, 10), e.y + rand(-10, 10), false); s.aggro = true; if (e.spr !== 'slime') s.spr = e.spr; E.push(s); }
   if (e.d.explode && !e.exploded) explode(e, false);
   if (e.d.cloud) sporeCloud(e.x, e.y, e.dmg);
@@ -327,7 +338,7 @@ function explode(e, hurtPlayer = true) {
   particles(e.x, e.y, '#3a2a20', 16, 120, 0.9, 5);
   Sound.at('boom', e.x, e.y); Sound.at('fire', e.x, e.y, 0.7); shake(10);
   if (hurtPlayer && d2(P.x, P.y, e.x, e.y) < (R0 + P.r) ** 2) hurtPlayerFn(e.dmg, null);
-  if (!e.dead) { e.dead = true; R.kills++; Save.stats.kills++; dropPickup('xp', e.x, e.y, e.d.xp); }
+  if (!e.dead) { e.dead = true; R.kills++; Save.stats.kills++; dropPickup('xp', e.x, e.y, e.d.xp * DIFF.drop); }
 }
 
 function hurtPlayerFn(dmg, src) {
@@ -475,7 +486,7 @@ function checkLevelUps() {
 
 // ================== Оновлення ==================
 function update(dt) {
-  R.time += dt; Save.stats.playTime += dt;
+  R.time += dt; R.ft = (R.ft || 0) + dt; Save.stats.playTime += dt;
   G.t += dt;
   if (R.comboT > 0) { R.comboT -= dt; if (R.comboT <= 0) R.combo = 0; }
   updatePlayer(dt);
@@ -613,7 +624,7 @@ function updateFire(dt) {
     const crit = Math.random() < P.crit;
     const dmg = playerDamage() * (crit ? P.critMul : 1);
     PB.push({
-      x: P.x + Math.cos(a) * 14, y: P.y + Math.sin(a) * 14, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, a,
+      x: P.x + Math.cos(a) * 14, y: P.y + Math.sin(a) * 14, px: P.x, py: P.y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, a,
       dmg, crit, r: 5 * P.bulletSize * w.size, life: range / spd * 1.15, pierce: P.pierce + w.pierce, bounce: P.bounce, hit: new Set(),
       splash: w.splash, kind: w.kind,
     });
@@ -707,6 +718,8 @@ function updateEnemies(dt) {
       if (fd) { mvx = fd[0]; mvy = fd[1]; } else { mvx = dx / dist; mvy = dy / dist; }
     }
     if (d.erratic) { const w = Math.sin(G.t * 9 + e.bob) * 0.9; const px = -mvy, py = mvx; mvx += px * w; mvy += py * w; }
+    // кажани: пікірування → укус → відліт
+    if (d.erratic && e.away > 0) { e.away -= dt; mvx = -dx / dist + Math.cos(e.bob) * 0.35; mvy = -dy / dist + Math.sin(e.bob) * 0.35; }
     if (!d.fly && !d.phase && tileAt(e.x, e.y) === 2) sp *= 0.65;
     if (d.ranged) {
       const seen = dist < 380 && los(e.x, e.y, P.x, P.y);
@@ -754,7 +767,14 @@ function updateEnemies(dt) {
     if (d.fly && dist < 260 && Math.random() < dt * 0.9 && mobSnd(e)[0] === 'beast') Sound.at('wings', e.x, e.y, 0.5);
     // замах перед ударом впритул
     if (!d.explode && dist < e.r + P.r + 26 && !(e.swT > G.t)) { e.swT = G.t + 1.3; e.atkT = 0.4; Sound.at(mobSnd(e)[1] === 'swing' ? 'swing' : 'windup', e.x, e.y, 0.5, 1.15); }
-    if (dist < e.r + P.r && e.hitCd <= 0 && !(d.explode) && e.dmg > 0) { e.hitCd = 0.8; e.atkT = 0.4; hurtPlayerFn(e.dmg, e); }
+    if (dist < e.r + P.r && e.hitCd <= 0 && !(d.explode) && e.dmg > 0) { e.hitCd = 0.8; e.atkT = 0.4; hurtPlayerFn(e.dmg, e); if (d.erratic) e.away = rand(0.55, 0.9); }
+    // ніхто не залазить на героя: тримаємо відстань, щоб удари й снаряди працювали в обидва боки
+    if (e.dead || d.explode) continue;
+    const gap = (e.r + P.r) * 0.82, qx = e.x - P.x, qy = e.y - P.y, qd = Math.hypot(qx, qy);
+    if (qd < gap && P.dashT <= 0) {
+      const a = qd > 0.5 ? Math.atan2(qy, qx) : e.bob, m = Math.min(gap - qd, 260 * dt);
+      if (d.phase) { e.x += Math.cos(a) * m; e.y += Math.sin(a) * m; } else if (moveEnt(e, Math.cos(a) * m, Math.sin(a) * m)) moveEnt(e, -Math.sin(a) * m, Math.cos(a) * m);
+    }
   }
   // розштовхування
   for (let i = 0; i < E.length; i++) {
@@ -876,13 +896,15 @@ function splashHit(b, skip) {
 function updateBullets(dt) {
   for (const b of PB) {
     if (b.dead) continue;
-    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    // влучання рахуємо по всьому пройденому відрізку (перший — від самого героя), інакше ворог упритул був невразливий
+    const ax = b.px == null ? b.x : b.px, ay = b.py == null ? b.y : b.py;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt; b.px = b.x; b.py = b.y;
     if (b.life <= 0) { b.dead = true; if (b.splash) splashHit(b, null); continue; }
     if (wallAt(b.x, b.y)) { b.dead = true; if (b.splash) splashHit(b, null); else particles(b.x - b.vx * dt, b.y - b.vy * dt, P.color, 4, 80, 0.25, 2, true); continue; }
     for (const e of E) {
       if (e.dead || b.hit.has(e)) continue;
       if (e.boss && (e.z || 0) > 40) continue;
-      if (d2(b.x, b.y, e.x, e.y) < (e.r + b.r) ** 2) {
+      if (segD2(ax, ay, b.x, b.y, e.x, e.y) < (e.r + b.r) ** 2) {
         b.hit.add(e);
         const sp = Math.hypot(b.vx, b.vy) || 1;
         damageEnemy(e, b.dmg, b.crit, b.vx / sp * 90, b.vy / sp * 90);
@@ -979,6 +1001,7 @@ function updateObjects(dt) {
   else if (M.sign && !M.sign.hidden && d2(M.sign.x, M.sign.y, P.x, P.y) < 48 * 48) act = { k: 'sign', txt: T('read_sign') };
   else { const sh = M.shrine; if (sh && !sh.used && d2(sh.x, sh.y, P.x, P.y) < 46 * 46) act = { k: 'shrine', txt: T('shrine_btn', shrineCost()) }; }
   G.act = act;
+  if (sc && sc.hidden) secretHints(sc);
   UI.setAction(act ? act.txt : null);
   // привид для терплячих
   if (P.idleT > 40 && !R.ghostSeen && !E.some(e => !e.dead && e.aggro && d2(e.x, e.y, P.x, P.y) < 400 * 400)) {
@@ -988,6 +1011,19 @@ function updateObjects(dt) {
     Sound.play('souls'); unlockAch('patience');
   }
   if (M.stairsOpen && G.fadeDir === 0 && d2(M.stairs.x, M.stairs.y, P.x, P.y) < 20 * 20) descend();
+}
+// Підказки до схованки: світлячки летять до тріснутої стіни, стук за каменем, позначка на мапі
+function secretHints(sc) {
+  const x = (sc.ex + 0.5) * TILE, y = (sc.ey + 0.5) * TILE, dist = Math.hypot(x - P.x, y - P.y);
+  if (!sc.known && !E.some(e => !e.dead && !e.d.flee)) { sc.known = true; UI.toast(T('secret_map'), '#ffd27a', 3600); Sound.play('shrine', { v: 0.4 }); }
+  if (dist > 340) return;
+  if (!sc.seen && dist < 260) { sc.seen = sc.known = true; UI.toast(T('secret_wall'), '#ffd27a', 3600); vibrate(30); }
+  if (!(sc.knT > G.t)) { sc.knT = G.t + 3.2; Sound.at('knock', x, y, 0.55, 0.7); }
+  if (!(sc.flyT > G.t)) {
+    sc.flyT = G.t + 0.16; const a = Math.random() * 6.28, l = Math.min(dist, 170), k = 1.35;
+    const sx = P.x + Math.cos(a) * 16, sy = P.y + Math.sin(a) * 16, dx = x - sx, dy = y - sy, dl = Math.hypot(dx, dy) || 1;
+    PT.push({ x: sx, y: sy, vx: dx / dl * l * 3 / k, vy: dy / dl * l * 3 / k, t: 0, life: k, col: '#ffd27a', size: 3, glow: true });
+  }
 }
 function doAction() {
   if (G.state !== 'play' || !G.act) return;
@@ -1068,7 +1104,9 @@ function descend() {
   Sound.play('stairs');
   P.inv = 99;
   G.fadeDir = 1; G.fadeCb = () => {
-    const next = R.floor + 1;
+    const next = R.floor + 1, done = R.floor, t = R.ft || 0;
+    Save.bestT = Save.bestT || {}; const old = Save.bestT[done], rec = !old || t < old; if (rec) Save.bestT[done] = Math.round(t * 10) / 10;
+    setTimeout(() => UI.toast(T(old && rec ? 'floor_time_rec' : 'floor_time', done, fmtTime(t)), rec && old ? '#ffd23f' : '#c9b8ff', 3200), 1300);
     P.hp = Math.min(P.maxHp, P.hp + P.maxHp * (0.2 + (Save.meta.rest || 0) * 0.1));
     loadFloor(next);
     P.inv = 1.5;
@@ -1170,7 +1208,7 @@ function drawGlow(col, x, y, r, a = 1) {
 function render() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#060409'; ctx.fillRect(0, 0, W, H);
-  if (!M) return;
+  if (!M || (G.state === 'menu' && UI.current)) return; // меню має власне тло
   const sx = shakeA ? rand(-shakeA, shakeA) : 0, sy = shakeA ? rand(-shakeA, shakeA) : 0;
   const cx = cam.x + sx, cy = cam.y + sy;
   ctx.setTransform(S, 0, 0, S, W / 2 - cx * S, H / 2 - cy * S);
@@ -1301,6 +1339,7 @@ function render() {
   }
 
   renderLighting(cx, cy, T);
+  drawSecretWall(T);
 
   // екранний простір
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1333,6 +1372,20 @@ function render() {
   if (Save.settings.fps) { ctx.font = `600 ${11 * DPR}px monospace`; ctx.fillStyle = '#9f9'; ctx.textAlign = 'left'; ctx.fillText(fpsShow + ' fps', 8 * DPR, H - 12 * DPR); }
 }
 
+// Тріснута стіна світиться зсередини: далеко ледь-ледь, поруч яскраво
+function drawSecretWall(T) {
+  const sc = M.secret; if (!sc || !sc.hidden || !P || M.t[sc.ey * MW + sc.ex] !== 5) return;
+  const X = sc.ex * TILE, Y = sc.ey * TILE, d = Math.hypot(X + 16 - P.x, Y + 16 - P.y), near = clamp(1.35 - d / 420, 0.45, 1), a = near * (0.78 + Math.sin(T * 2.6) * 0.22);
+  ctx.setTransform(S, 0, 0, S, W / 2 - cam.x * S, H / 2 - cam.y * S);
+  ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffb347', X + 16, Y + 18, 62, a * 0.8);
+  ctx.globalCompositeOperation = 'source-over'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  const path = () => { ctx.beginPath(); for (const l of CRACK) { ctx.moveTo(X + l[0], Y + l[1]); for (let i = 2; i < l.length; i += 2) ctx.lineTo(X + l[i], Y + l[i + 1]); } ctx.stroke(); };
+  ctx.globalAlpha = 0.75; ctx.strokeStyle = '#0a0508'; ctx.lineWidth = 4; path();
+  ctx.globalAlpha = a; ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 2.6; path();
+  ctx.globalAlpha = a * 0.9; ctx.strokeStyle = '#fff2c8'; ctx.lineWidth = 0.8; path();
+  ctx.globalAlpha = 1; ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
+const CRACK = [[15, 1, 18, 7, 13, 12, 17, 19, 14, 25, 16, 31], [13, 12, 7, 14, 4, 20], [17, 19, 24, 22, 28, 28], [18, 7, 25, 5, 29, 9], [14, 25, 8, 28]];
 const LIGHT_KINDS = {
   torch: { r: 170, col: '#ff7a1a' }, brazier: { r: 200, col: '#ff8a2a' }, candle: { r: 125, col: '#ffd27a' },
   mushroom: { r: 115, col: '#4af0d0', col2: '#c06aff' }, crystal: { r: 145, col: '#ff8af0' }, crystal_ice: { r: 145, col: '#9ae0ff' },

@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.goto(URL); pg.wait_for_timeout(2500)
     pg.evaluate("document.getElementById('splash') && document.getElementById('splash').remove()")
     for hero in ['wanderer','witch','warden','shade']:
-        pg.evaluate(f"Save.prologue=true; Save.tutorial=true; Save.heroes.{hero}=true; Save.hero='{hero}'; G.noCine=true; startRun(); G.god=true; G.noCine=true;")
+        pg.evaluate(f"Save.prologue=true; Save.introV=3; Save.tutorial=true; Save.heroes.{hero}=true; Save.hero='{hero}'; G.noCine=true; G.noLotto=true; startRun(); G.god=true; G.noCine=true;")
         for f in [1,9,10,35,58,91,100]:
             pg.evaluate(f"loadFloor({f}); G.fadeDir=0; G.fade=0;")
             if f%10==0: pg.evaluate("const bb=E.find(e=>e.boss); P.x=bb.x; P.y=bb.y+150;")

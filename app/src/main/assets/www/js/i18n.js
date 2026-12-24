@@ -6,6 +6,9 @@ const L = o => (o == null ? '' : Array.isArray(o) ? (LANG === 'en' ? o[1] : o[0]
 
 const STR = {
   uk: {
+    play: 'Грати', go_on: 'Продовжити', exit: 'Вихід', exit_q: 'Вийти з гри?', exit_t: 'Прогрес збережено.', skills_short: 'Навички', depth_n: 'Глибина: {0} / 100', best_t: 'рекорд {0}', floor_time: 'Поверх {0} пройдено за {1}', floor_time_rec: 'Поверх {0}: новий рекорд {1}!',
+    secret_near: 'Звідкись тягне протягом. Тут є сховок: шукай стіну, що світиться', secret_wall: 'За цією стіною порожньо. Іди за вогниками!', secret_map: 'Стихло. Сховок позначено на мапі знаком ?',
+    lot_title: 'Лотерея навичок', lot_before: 'Попереду', lot_hint: 'Перше обертання безкоштовне. Навичка лишиться з тобою до кінця забігу.', lot_spin: 'Крутити', lot_again: 'Ще раз', lot_have: 'є {0}', lot_done: 'Спроби скінчились', lot_fight: 'До бою!',
     title: 'Безодня', tagline: 'Спустись якомога глибше', new_run: 'Новий забіг', continue: 'Продовжити · поверх {0} · {1}',
     heroes: 'Герої', tree: 'Дерево навичок', chronicle: 'Хроніка', records: 'Рекорди', settings: 'Налаштування', menu: 'Меню',
     souls_word: 'душ', hero_word: 'Герой', dash: 'Ривок', prologue: 'Пролог', descend: 'Спуститися', back: 'Назад', read_prologue: 'Перечитати пролог',
@@ -18,7 +21,7 @@ const STR = {
     r_items: 'Предметів знайдено', r_scrolls: 'Сувоїв зібрано', r_souls: 'Душ зібрано', r_time: 'Час у безодні', never_descended: 'Ще не спускався',
     g_lang: 'Мова', language: 'Мова', g_sound: 'Звук', music: 'Музика', sfx: 'Ефекти', g_game: 'Гра', vibration: 'Вібрація', shake: 'Тремтіння екрана',
     dmg_numbers: 'Цифри урону', joystick: 'Джойстик', joy_float: 'Плаваючий', joy_fixed: 'Фіксований', g_graphics: 'Графіка', lighting: 'Освітлення',
-    light_high: 'Динамічне', light_low: 'Просте', show_fps: 'Показувати FPS', g_progress: 'Прогрес', reset: 'Скинути прогрес', version: 'Безодня 2 · версія 2.1',
+    light_high: 'Динамічне', light_low: 'Просте', show_fps: 'Показувати FPS', g_progress: 'Прогрес', reset: 'Скинути прогрес', version: 'Безодня 2 · версія 2.2',
     class_word: 'Клас', mini_warn: 'Поверх стереже {0}', stairs_open: 'Сходи відкрито', st_hp: 'Здоров\'я', st_magic: 'Магія', st_speed: 'Швидкість', ready: 'готовий', set_word: 'Набір', set_hint: 'Колекційна річ: збери кілька частин набору — отримаєш бонуси (2, 4 і 6 частин).', sets_title: 'Набори', unequip: 'Зняти', bag_full_short: 'Сумка повна', pick_hero: 'Оберіть свого героя', pick_hero_sub: 'У Безодню спускається лише один…',
     reset_q: 'Скинути весь прогрес?', reset_t: 'Душі, герої, дерево навичок, сувої і рекорди буде видалено. Налаштування залишаться.', reset_done: 'Прогрес скинуто',
     pause: 'Пауза', gear: 'Спорядження', skills: 'Навички забігу', resume: 'Продовжити', give_up: 'Завершити', autosave: 'Забіг зберігається на початку кожного поверху і при паузі.',
@@ -48,7 +51,10 @@ const STR = {
     achievements: 'Досягнення', ach_unlocked: 'Досягнення відкрито', victory_title: 'Дно Безодні', go_deeper: 'Спуститися ще глибше', end_run: 'Завершити забіг (+200 душ)',
   },
   en: {
-    title: 'Bezodnia', tagline: 'Descend as deep as you dare', new_run: 'New run', continue: 'Continue · floor {0} · {1}',
+    play: 'Play', go_on: 'Continue', exit: 'Exit', exit_q: 'Quit the game?', exit_t: 'Your progress is saved.', skills_short: 'Skills', depth_n: 'Depth: {0} / 100', best_t: 'best {0}', floor_time: 'Floor {0} cleared in {1}', floor_time_rec: 'Floor {0}: new record {1}!',
+    secret_near: 'A draft from somewhere. There is a hideout here: look for a glowing wall', secret_wall: 'This wall sounds hollow. Follow the sparks!', secret_map: 'Silence. The hideout is marked with ? on the map',
+    lot_title: 'Skill Lottery', lot_before: 'Ahead:', lot_hint: 'The first spin is free. The skill stays with you until the end of the run.', lot_spin: 'Spin', lot_again: 'Spin again', lot_have: 'you have {0}', lot_done: 'No spins left', lot_fight: 'To battle!',
+    title: 'Abyss', tagline: 'Descend as deep as you dare', new_run: 'New run', continue: 'Continue · floor {0} · {1}',
     heroes: 'Heroes', tree: 'Skill tree', chronicle: 'Chronicle', records: 'Records', settings: 'Settings', menu: 'Menu',
     souls_word: 'souls', hero_word: 'Hero', dash: 'Dash', prologue: 'Prologue', descend: 'Descend', back: 'Back', read_prologue: 'Read the prologue again',
     selected: 'Selected', select: 'Select', unlock: 'Unlock', no_souls: 'Not enough souls',
@@ -60,7 +66,7 @@ const STR = {
     r_items: 'Items found', r_scrolls: 'Scrolls collected', r_souls: 'Souls gathered', r_time: 'Time in the Abyss', never_descended: 'Never descended',
     g_lang: 'Language', language: 'Language', g_sound: 'Sound', music: 'Music', sfx: 'Effects', g_game: 'Gameplay', vibration: 'Vibration', shake: 'Screen shake',
     dmg_numbers: 'Damage numbers', joystick: 'Joystick', joy_float: 'Floating', joy_fixed: 'Fixed', g_graphics: 'Graphics', lighting: 'Lighting',
-    light_high: 'Dynamic', light_low: 'Simple', show_fps: 'Show FPS', g_progress: 'Progress', reset: 'Reset progress', version: 'Bezodnia 2 · version 2.1',
+    light_high: 'Dynamic', light_low: 'Simple', show_fps: 'Show FPS', g_progress: 'Progress', reset: 'Reset progress', version: 'Bezodnia 2 · version 2.2',
     class_word: 'Class', mini_warn: '{0} guards this floor', stairs_open: 'Stairs open', st_hp: 'Health', st_magic: 'Magic', st_speed: 'Speed', ready: 'ready', set_word: 'Set', set_hint: 'Collection piece: wear several parts of the set for bonuses (2, 4 and 6 pieces).', sets_title: 'Sets', unequip: 'Unequip', bag_full_short: 'Bag is full', pick_hero: 'Choose your hero', pick_hero_sub: 'Only one descends into the Abyss…',
     reset_q: 'Reset all progress?', reset_t: 'Souls, heroes, the skill tree, scrolls and records will be deleted. Settings stay.', reset_done: 'Progress reset',
     pause: 'Paused', gear: 'Equipment', skills: 'Run skills', resume: 'Resume', give_up: 'End run', autosave: 'Your run is saved at the start of every floor and when paused.',

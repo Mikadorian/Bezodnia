@@ -19,7 +19,7 @@ with sync_playwright() as p:
     pg.evaluate("document.getElementById('btn-skip').click()"); pg.wait_for_timeout(900); print('after skip', pg.evaluate("[G.state,R.floor,Cine.playing]"))
     pg.evaluate("G.god=true"); sizes={}
     for f in range(10,101,10):
-        pg.evaluate(f"loadFloor({f})"); st=pg.evaluate("[G.state,Cine.playing]")
+        pg.evaluate(f"G.noLotto=true; loadFloor({f})"); st=pg.evaluate("[G.state,Cine.playing]")
         if f in(10,50,100):
             pg.wait_for_function("document.getElementById('cine-v').currentTime>9.7",timeout=25000); pg.screenshot(path=OUT+f'g_c{f}.png')
             pg.wait_for_function("!Cine.playing",timeout=9000)

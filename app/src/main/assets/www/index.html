@@ -26,6 +26,7 @@
     <div id="hud-right">
       <div id="floor-lbl"></div>
       <div id="mm-wrap"><canvas id="minimap" width="128" height="128"></canvas></div>
+      <div id="timer"><i></i><b id="timer-v">0:00</b><small id="timer-b"></small></div>
       <div id="res"><span class="coin-i"></span><b id="coins">0</b><span class="soul-i"></span><b id="souls-run">0</b></div>
     </div>
   </div>
@@ -33,6 +34,7 @@
   <div id="boss-bar" class="hidden"><div id="boss-name"></div><div class="bbar"><div id="boss-fill"></div></div></div>
   <button id="btn-pause" aria-label="Pause"><i></i><i></i></button>
   <button id="btn-bag" aria-label="Gear"><span class="bag-i"></span><b id="bag-badge" class="hidden">0</b></button>
+  <button id="btn-lore" aria-label="Chronicle"><i class="gl g-book"></i></button>
   <div id="joy-base"><div id="joy-knob"></div></div>
   <button id="btn-act" class="hidden"></button>
   <button id="btn-dash"><i id="dash-ic"></i><span data-i18n="dash"></span></button>
@@ -44,27 +46,37 @@
 
 <!-- ============ Головне меню ============ -->
 <section id="scr-menu" class="screen">
+  <div class="m-far"></div>
+  <div class="m-moon"></div>
+  <div class="m-heroes"><i class="orb o1"></i><i class="orb o2"></i></div>
+  <div class="m-dust"></div>
   <div class="menu-wrap">
-    <div class="title">
-      <h1 class="sr" data-i18n="title"></h1>
-    </div>
-    <div class="menu-btns">
-      <button class="btn primary big hidden" id="btn-continue"></button>
-      <button class="btn primary big" id="btn-play" data-i18n="new_run"></button>
-      <div class="row2">
-        <button class="btn" data-go="heroes" data-i18n="heroes"></button>
-        <button class="btn" data-go="tree" data-i18n="tree"></button>
-      </div>
-      <div class="row2">
-        <button class="btn" data-go="chronicle" data-i18n="chronicle"></button>
-        <button class="btn" data-go="ach" data-i18n="achievements"></button>
-      </div>
-      <div class="row2">
-        <button class="btn" data-go="records" data-i18n="records"></button>
-        <button class="btn" data-go="settings" data-i18n="settings"></button>
+    <div class="m-top">
+      <button class="m-prof" data-go="heroes"><i id="mp-por"></i><span><b id="menu-hero"></b><small id="mp-depth"></small><em><u id="mp-bar"></u></em></span></button>
+      <div class="m-sq">
+        <button class="mico i-uk" id="mb-lang" aria-label="Мова / Language"></button>
+        <button class="mico i-mus" id="mb-music" aria-label="Music"></button>
+        <button class="mico i-snd" id="mb-sound" aria-label="Sound"></button>
       </div>
     </div>
-    <div class="menu-foot"><span class="soul-i"></span><b class="souls-total">0</b> <span data-i18n="souls_word"></span> · <span data-i18n="hero_word"></span>: <b id="menu-hero"></b></div>
+    <h1 id="menu-title"><img id="menu-logo" src="v2/logo_uk.webp" alt=""></h1>
+    <div class="m-btns">
+      <button class="mb play hidden" id="btn-continue"><i class="gl g-play"></i><span></span></button>
+      <button class="mb play" id="btn-play"><i class="gl g-play"></i><span></span></button>
+      <button class="mb" data-go="settings"><i class="gl g-gear"></i><span data-i18n="settings"></span></button>
+      <button class="mb" data-go="ach"><i class="gl g-cup"></i><span data-i18n="achievements"></span></button>
+      <button class="mb" data-go="chronicle"><i class="gl g-book"></i><span data-i18n="chronicle"></span></button>
+      <button class="mb red" id="btn-exit"><i class="gl g-door"></i><span data-i18n="exit"></span></button>
+    </div>
+    <div class="m-foot">
+      <button class="m-plate" id="menu-plate"><span id="menu-msg"></span></button>
+      <div class="m-dock">
+        <button data-go="heroes"><i class="mico i-blank"><u id="mp-por2"></u></i><small data-i18n="heroes"></small></button>
+        <button data-go="tree"><i class="mico i-star"></i><small data-i18n="skills_short"></small></button>
+        <button data-go="records"><i class="mico i-crown"></i><small data-i18n="records"></small></button>
+      </div>
+      <div class="m-soul"><span class="soul-i"></span><b class="souls-total">0</b> <span data-i18n="souls_word"></span></div>
+    </div>
   </div>
 </section>
 
@@ -94,7 +106,7 @@
 
 <!-- ============ Хроніка ============ -->
 <section id="scr-chronicle" class="screen panel-screen">
-  <header><button class="back" data-go="menu" aria-label="Back">‹</button><h2 data-i18n="chronicle"></h2><span class="wallet" id="lore-count"></span></header>
+  <header><button class="back" id="btn-chron-back" aria-label="Back">‹</button><h2 data-i18n="chronicle"></h2><span class="wallet" id="lore-count"></span></header>
   <div class="tabs four" id="chron-tabs"></div>
   <div class="list">
     <div id="chron-extra" class="list">
@@ -134,7 +146,7 @@
   <div class="list">
     <div class="group" data-i18n="g_lang"></div>
     <div class="set col"><span data-i18n="language"></span>
-      <div class="seg"><button data-seg="lang" data-val="uk">Українська</button><button data-seg="lang" data-val="en">English</button></div></div>
+      <div class="seg"><button data-seg="lang" data-val="uk"><i class="flag f-uk"></i>Українська</button><button data-seg="lang" data-val="en"><i class="flag f-en"></i>English</button></div></div>
     <div class="group" data-i18n="g_sound"></div>
     <label class="set"><span data-i18n="music"></span><input type="range" id="set-music" min="0" max="100"><em id="set-music-v"></em></label>
     <label class="set"><span data-i18n="sfx"></span><input type="range" id="set-sfx" min="0" max="100"><em id="set-sfx-v"></em></label>
@@ -161,6 +173,7 @@
     <p class="pinfo" id="pause-info"></p>
     <div class="pstats" id="pause-stats"></div>
     <button class="btn gearbtn" id="btn-gear"><span data-i18n="gear"></span><b id="pause-bag"></b></button>
+    <button class="btn gearbtn" id="btn-p-chron"><span data-i18n="chronicle"></span><i class="gl g-book"></i></button>
     <div class="group" data-i18n="skills"></div>
     <div class="perks" id="pause-perks"></div>
     <button class="btn primary" id="btn-resume" data-i18n="resume"></button>
@@ -196,6 +209,20 @@
     <p class="sub" id="choice-sub"></p>
     <div id="choice-cards"></div>
     <button class="btn ghost" id="btn-reroll"></button>
+  </div>
+</section>
+
+<!-- ============ Лотерея навичок ============ -->
+<section id="scr-lotto" class="screen">
+  <div class="m-far"></div>
+  <div class="lot-wrap">
+    <h2 data-i18n="lot_title"></h2>
+    <p id="lot-boss"></p>
+    <div class="lot-frame"><div id="lot-win"><div id="lot-strip"></div></div><i id="lot-ptr"></i></div>
+    <div id="lot-res"></div>
+    <div class="perks" id="lot-got"></div>
+    <button class="mb play" id="btn-spin"><i class="gl g-none"></i><span></span></button>
+    <button class="mb red" id="btn-fight"><i class="gl g-none"></i><span data-i18n="lot_fight"></span></button>
   </div>
 </section>
 
