@@ -98,7 +98,7 @@ function newPlayer(heroId) {
 
 // Складність: у скільки разів більше ворогів і наскільки вони сильніші.
 // Досвід і дрібна здобич з одного ворога зменшені, щоб подвоєна кількість не розкормила героя.
-const DIFF = { count: 2, hp: 2.4, dmg: 2.3, bossHp: 3.6, bossDmg: 3.3, drop: 0.6 };
+const DIFF = { count: 2, hp: 2.4, dmg: 2.3, bossHp: 2.6, bossDmg: 2.3, miniHp: 2, miniDmg: 1.9, drop: 0.6 };
 // Безодня міцнішає разом із героєм: рахуємо його реальну силу й живучість і піднімаємо ворогів слідом.
 // Степінь менший за 1, тож прокачка все одно вигідна, але бої лишаються боями.
 function heroPower() {
@@ -107,7 +107,7 @@ function heroPower() {
   const dps = P.baseDmg * P.dmgMul * P.rateMul * w.rate / P.baseRate * (1 + (n - 1) * 0.6) * (P.twin ? 1.2 : 1) * (1 + P.crit * (P.critMul - 1)) * (1 + P.chain * 1.5 + P.burn * 0.5 + P.orbit * 0.12);
   const heal = P.leech * dps * 0.7 + P.regen, ehp = P.maxHp / Math.max(0.3, 1 - P.armor * 0.06) * (1 + heal * 8 / P.maxHp);
   const a = Math.max(1, dps / 25), b = Math.max(1, ehp / 110);
-  return { hp: Math.pow(a, 0.52), bhp: Math.pow(a, 0.7), dmg: Math.pow(b, 0.55), bdmg: Math.pow(b, 0.6) };
+  return { hp: Math.pow(a, 0.52), bhp: Math.pow(a, 0.64), dmg: Math.pow(b, 0.55), bdmg: Math.pow(b, 0.5) };
 }
 const xpNeed = lv => Math.floor(5 + lv * 5 + lv * lv * 0.6);
 
@@ -233,7 +233,7 @@ function spawnMini(n) {
   if (!best) return;
   const e = {
     type: 'boss', boss: true, mini: true, def, bi: 0, d: { col: def.col, xp: 20, fly: !!def.fly }, name: def.name, x: best.x, y: best.y,
-    r: 29, sc: 4, hp: DIFF.bossHp * heroPower().bhp * 260 * (1 + lvl * 0.8), dmg: DIFF.bossDmg * heroPower().bdmg * 11 * (1 + lvl * 0.4), spd: def.spd,
+    r: 29, sc: 4, hp: DIFF.miniHp * heroPower().bhp * 260 * (1 + lvl * 0.8), dmg: DIFF.miniDmg * heroPower().bdmg * 11 * (1 + lvl * 0.4), spd: def.spd,
     aggro: false, cd: 0, cds: {}, busy: null, flash: 0, hitCd: 0, slow: 0, burnT: 0, burnD: 0, burnTick: 0, kx: 0, ky: 0,
     st: '', stT: 0, face: 1, bob: 0, z: 0, ang: 0, dead: false, phase2: false,
   };
